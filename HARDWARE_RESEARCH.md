@@ -90,6 +90,7 @@ Values: **verified** (observed on Jan's device), **not possible** (shown not to 
 | Vendor interface MI_04 sends input unprompted | not observed | 0 reports during the whole run. The device may need a host command first. |
 | Mute state readable | untested | No HID report; the capture stream was silent whether Mute 1, 2 or 4 were pressed, so the mic path gave no way to see a mute. Neither the audio muting behaviour nor the HID path was shown to work. |
 | Mic Monitor state readable | not observed | 0 reports, no capture change. |
+| Change the physical fader's dB range | not possible (2026-12-03) | FIFINE offers no control software for the SC3: its [FAQ](https://fifinemicrophone.com/blogs/news/sc3-faqs) says the SC3 is not compatible with fifine genie software, and its [input/output tutorial](https://intercom.help/fifine/en/articles/13608879-sc3-tutorial-how-fifine-sc3-s-input-output-work) says per-app control is done on the PC. Phase 1 saw no HID data from the faders. The range therefore lives in firmware with no documented protocol, and changing it would mean modifying firmware, which the safety rules forbid. |
 | Mute LED / state writable | untested | No output report was sent (read-only rule). The vendor interface has a 256-byte output report, purpose unknown. |
 | RGB lighting controllable | untested | No write was attempted. |
 | Mic gain readable or controllable | untested | Not tried. A Windows audio endpoint property read was not part of the tool. |
@@ -118,6 +119,7 @@ Plain facts, limited to what the data shows.
 - Pad detection through the capture stream looks possible in principle (each pad press made a clear burst), but not with the prior-art tone pairs. A reliable detector needs a new recording of the raw audio of repeated presses per pad to see whether the pads can be told apart.
 - The unexplained 209/418 Hz burst in the Fader 2 segment should be repeated before anything is built on it. It may be an external sound.
 - The mute and monitor buttons were tested only for visible effects. The capture stream was digital silence the whole time, so the test says nothing about whether muting works on a live microphone.
+- The dB range of the physical faders cannot be changed by software (see the matrix). The app instead offers, per slider, Default (factory behaviour, the app writes nothing) or Custom (a software curve on Windows volumes), plus a Mic channel that sets the SC3 microphone's Windows input level in dB on top of the physical slider. Planned (P2-5b).
 - Writing to the device (LEDs, RGB, vendor reports) remains untested; each attempt needs a documented reason and Jan's OK first.
 
 ## Still untested
