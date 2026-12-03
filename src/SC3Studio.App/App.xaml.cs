@@ -28,9 +28,10 @@ public partial class App : Application
             var fake = new FakeAudioEngine(meterInterval);
             engine = fake;
             await fake.AddDeviceAsync(new("fake-output", "Fake speakers", AudioFlow.Render, AudioDeviceState.Active,
-                AudioRole.Multimedia), new(0.75f, false));
+                AudioRole.Multimedia), new(0.75f, false), new(0, 16, 0.5f));
+            // dB ranges like the SC3 (0 to +16 dB); fake values for the demo only.
             await fake.AddDeviceAsync(new("fake-input", "Fake microphone", AudioFlow.Capture, AudioDeviceState.Active,
-                AudioRole.Multimedia));
+                AudioRole.Multimedia), new(0.6f, false), new(0, 16, 0.5f));
             StartDemoAudio(fake);
         }
         else

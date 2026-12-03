@@ -67,7 +67,9 @@ WPF `DropShadowEffect` and `BlurEffect` are expensive and are not used. Depth is
 - The percent readout is editable; Enter or leaving the field applies it. Invalid input shows a short message under the readout.
 - Channel names are edited in place by clicking the label.
 - Focus: a 2 px accent ring with 3 px offset on every focusable control, keyboard only.
-- A channel silenced by another channel's solo is dimmed (fader, meter and readouts at reduced opacity).
+- A channel silenced by another channel's solo is dimmed (fader and meter at reduced opacity).
+- Modes: every strip has a quiet Default / Custom switch (an LED that is lit in Custom). In Default the fader cap is an unlit outline that follows the real level and cannot be moved; readouts are read-only; mute and solo are disabled; the + and − keys and a dB box set the optional base level ("Factory" when none, × clears it). In Custom the fader, fine keys, mute, solo and dB input work.
+- Fader dB marks show the strip's range at the ends only (MaxDb at the top, MinDb at the bottom); meter ticks are unlabelled.
 - Motion: LEDs fade in 150 ms and out 200 ms; keys depress 1 px instantly on press. No animation on fader drags or meter updates (the meter's peak hold and fall come from the view model).
 
 ## Do not

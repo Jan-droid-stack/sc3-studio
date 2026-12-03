@@ -9,7 +9,7 @@ The mixer window looks like one piece of matte audio hardware. The default look 
 | Light | Pale aluminium |
 | Paper | Warm off-white |
 
-All themes share the same materials, geometry and controls and differ only in colour tokens. The accent appears only where something is lit: the fader level line and cap indicator, the meters, the mute and solo LEDs, and the keyboard focus ring. Text passes WCAG AA in every theme ([ratios](../Verification/P2-5%20Mixer%20Redesign.md#contrast-lowest-wcag-ratio-in-each-theme)).
+All themes share the same materials, geometry and controls and differ only in colour tokens. The accent appears only where something is lit: the fader level line and cap indicator, the meters, the mute, solo and Custom-mode LEDs, and the keyboard focus ring. In Default mode a fader cap is drawn as an unlit outline, because it follows the real level instead of setting it. Text passes WCAG AA in every theme ([ratios](../Verification/P2-5%20Mixer%20Redesign.md#contrast-lowest-wcag-ratio-in-each-theme)).
 
 Note: until the default theme name in settings is changed from Dark to Graphite, a fresh install starts in Dark.
 

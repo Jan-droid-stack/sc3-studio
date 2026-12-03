@@ -2,54 +2,144 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:app="clr-namespace:SC3Studio.App"
-        Title="SC3 Studio" Width="980" Height="800" MinWidth="520" MinHeight="720"
+        Title="SC3 Studio" Width="1060" Height="860" MinWidth="620" MinHeight="820"
         Background="{DynamicResource BaseBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True" TextOptions.TextRenderingMode="Grayscale">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="Visible" />
         <app:ZeroToVisibleConverter x:Key="WhenEmpty" />
         <app:DecibelConverter x:Key="Decibels" />
+        <app:CustomModeConverter x:Key="IsCustomMode" />
+        <app:BaseDecibelConverter x:Key="BaseDecibels" />
 
-        <!-- Percent readout (editable), dB readout and the validation message. Tag sets the readout size. -->
+        <!-- Name (click to rename) and the Default / Custom switch. -->
+        <DataTemplate x:Key="StripHeader">
+            <StackPanel>
+                <TextBox Style="{StaticResource LabelEdit}" Height="30" Text="{Binding Name}" KeyDown="CommitOnEnter"
+                         AutomationProperties.Name="{Binding Name, StringFormat={}{0} name}" />
+                <ToggleButton Style="{StaticResource ModeToggle}" Margin="0,2,0,0"
+                              IsChecked="{Binding Mode, Converter={StaticResource IsCustomMode}}"
+                              AutomationProperties.Name="{Binding Name, StringFormat={}{0} custom mode}"
+                              ToolTip="Default follows Windows and changes nothing. Custom lets SC3 Studio set this volume.">
+                    <app:SpacedLabel Caption="{Binding Mode}" />
+                </ToggleButton>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Percent and dB readouts. Editable in Custom mode; read-only (following) in Default mode. Tag sets the size. -->
         <DataTemplate x:Key="Readouts">
             <StackPanel>
                 <TextBox x:Name="PercentBox" KeyDown="CommitOnEnter"
                          FontSize="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentPresenter}}"
                          Text="{Binding VolumePercent, StringFormat={}{0:0.#}, UpdateSourceTrigger=LostFocus}"
                          AutomationProperties.Name="{Binding Name, StringFormat={}{0} volume percent}" />
-                <TextBlock Style="{StaticResource Readout}" Margin="0,5,0,0"
-                           Text="{Binding VolumeDb, Converter={StaticResource Decibels}}" />
+                <TextBox x:Name="DbBox" Style="{StaticResource InlineEdit}" Margin="0,3,0,0" KeyDown="CommitOnEnter"
+                         Text="{Binding VolumeDb, Converter={StaticResource Decibels}, UpdateSourceTrigger=LostFocus}"
+                         AutomationProperties.Name="{Binding Name, StringFormat={}{0} volume in decibels}" />
                 <TextBlock Style="{StaticResource Note}" FontSize="11" TextWrapping="Wrap" TextAlignment="Center" Margin="0,2,0,0"
                            Text="{Binding (Validation.Errors)[0].ErrorContent, ElementName=PercentBox}"
                            Visibility="{Binding (Validation.HasError), ElementName=PercentBox, Converter={StaticResource Visible}}" />
             </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Mode}" Value="Default">
+                    <Setter TargetName="PercentBox" Property="IsReadOnly" Value="True" />
+                    <Setter TargetName="DbBox" Property="IsReadOnly" Value="True" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!-- Custom: fine volume keys. Default: the optional base level in the strip's dB range; Factory (no base) sets nothing. -->
+        <DataTemplate x:Key="Adjust">
+            <!-- Fixed height so key rows line up across strips in both modes. -->
+            <Grid Height="62">
+                <UniformGrid x:Name="Fine" Rows="1" VerticalAlignment="Bottom">
+                    <Button Content="+" FontSize="13" Margin="0,0,3,0" Command="{Binding FineUpCommand}"
+                            AutomationProperties.Name="{Binding Name, StringFormat={}{0} fine volume up}" />
+                    <Button Content="−" FontSize="13" Margin="3,0,0,0" Command="{Binding FineDownCommand}"
+                            AutomationProperties.Name="{Binding Name, StringFormat={}{0} fine volume down}" />
+                </UniformGrid>
+                <StackPanel x:Name="Base" Visibility="Collapsed" VerticalAlignment="Bottom">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="BaseBox" FontSize="12" KeyDown="CommitOnEnter" PreviewMouseWheel="BaseBox_MouseWheel"
+                                 Text="{Binding BaseDb, Converter={StaticResource BaseDecibels}, UpdateSourceTrigger=LostFocus, TargetNullValue=Factory}"
+                                 ToolTip="Base level. Factory means SC3 Studio sets nothing."
+                                 AutomationProperties.Name="{Binding Name, StringFormat={}{0} base level in decibels}" />
+                        <Button x:Name="Reset" Grid.Column="1" Style="{StaticResource GlyphButton}" Content="×" Margin="2,0,0,0"
+                                Click="BaseReset" ToolTip="Back to factory"
+                                AutomationProperties.Name="{Binding Name, StringFormat={}{0} base level back to factory}" />
+                    </Grid>
+                    <UniformGrid Rows="1" Margin="0,6,0,0">
+                        <Button Content="+" FontSize="13" Margin="0,0,3,0" Click="BaseStep" CommandParameter="0.5"
+                                AutomationProperties.Name="{Binding Name, StringFormat={}{0} base level up}" />
+                        <Button Content="−" FontSize="13" Margin="3,0,0,0" Click="BaseStep" CommandParameter="-0.5"
+                                AutomationProperties.Name="{Binding Name, StringFormat={}{0} base level down}" />
+                    </UniformGrid>
+                </StackPanel>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Mode}" Value="Default">
+                    <Setter TargetName="Fine" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Base" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding BaseDb}" Value="{x:Null}">
+                    <Setter TargetName="Reset" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Apps assigned to a channel, each with a remove button. -->
+        <DataTemplate x:Key="AssignedApps">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <ItemsControl ItemsSource="{Binding AssignedProcessNames}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding}" Style="{StaticResource Note}" FontSize="11"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding}" />
+                                <Button Grid.Column="1" Style="{StaticResource GlyphButton}" Content="×" Height="20"
+                                        Command="{Binding DataContext.UnassignAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}"
+                                        AutomationProperties.Name="{Binding StringFormat=Remove {0} from this channel}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DataTemplate>
+
+        <!-- App channel strip. The Mic and Master strips below use the same parts without solo and apps; Master has a larger fader. -->
         <DataTemplate x:Key="ChannelStrip">
             <Grid Margin="4,0" MinWidth="76">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="30" />
-                    <RowDefinition Height="*" MinHeight="160" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" MinHeight="150" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="72" />
                 </Grid.RowDefinitions>
-                <TextBox Style="{StaticResource LabelEdit}" Text="{Binding Name}" KeyDown="CommitOnEnter"
-                         AutomationProperties.Name="Channel name" />
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource StripHeader}" />
                 <Grid x:Name="Block" Grid.Row="1" Margin="0,10,0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="22" />
                         <ColumnDefinition Width="6" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Slider Grid.Column="1" Width="44" Style="{StaticResource Fader}"
+                    <Slider x:Name="Fader" Grid.Column="1" Width="44" Style="{StaticResource Fader}"
                             Value="{Binding FaderPosition, Mode=TwoWay}" PreviewMouseWheel="Fader_MouseWheel"
                             AutomationProperties.Name="{Binding Name, StringFormat={}{0} volume}"
                             AutomationProperties.HelpText="{Binding VolumeDb, Converter={StaticResource Decibels}}" />
-                    <app:DecibelScale Grid.Column="2" Margin="0,12" Foreground="{DynamicResource MutedBrush}" />
+                    <app:DecibelScale Grid.Column="2" Margin="0,12" Foreground="{DynamicResource MutedBrush}" MinDb="{Binding MinDb}" MaxDb="{Binding MaxDb}" />
                     <app:LevelMeter Grid.Column="3" Margin="0,12" Level="{Binding MeterLevel}" Peak="{Binding PeakHold}"
                                     TrackBrush="{DynamicResource RecessedBrush}" FillBrush="{DynamicResource AccentBrush}"
                                     PeakBrush="{DynamicResource TextBrush}"
@@ -57,73 +147,94 @@
                                     AutomationProperties.Name="{Binding Name, StringFormat={}{0} level}" />
                 </Grid>
                 <ContentPresenter Grid.Row="2" Content="{Binding}" ContentTemplate="{StaticResource Readouts}" Tag="13" />
-                <UniformGrid Grid.Row="3" Rows="1" Margin="0,10,0,0">
-                    <Button Content="+" FontSize="13" Margin="0,0,3,0" Command="{Binding FineUpCommand}"
-                            AutomationProperties.Name="{Binding Name, StringFormat={}{0} fine volume up}" />
-                    <Button Content="−" FontSize="13" Margin="3,0,0,0" Command="{Binding FineDownCommand}"
-                            AutomationProperties.Name="{Binding Name, StringFormat={}{0} fine volume down}" />
-                </UniformGrid>
+                <ContentPresenter Grid.Row="3" Margin="0,8,0,0" Content="{Binding}" ContentTemplate="{StaticResource Adjust}" />
                 <UniformGrid Grid.Row="4" Rows="1" Margin="0,8,0,0">
-                    <ToggleButton Style="{StaticResource LedKey}" Content="M" Margin="0,0,3,0" IsChecked="{Binding Mute}"
+                    <ToggleButton x:Name="MuteKey" Style="{StaticResource LedKey}" Content="M" Margin="0,0,3,0" IsChecked="{Binding Mute}"
                                   ToolTip="Mute" AutomationProperties.Name="{Binding Name, StringFormat={}{0} mute}" />
-                    <ToggleButton Style="{StaticResource LedKey}" Content="S" Margin="3,0,0,0" IsChecked="{Binding Solo}"
+                    <ToggleButton x:Name="SoloKey" Style="{StaticResource LedKey}" Content="S" Margin="3,0,0,0" IsChecked="{Binding Solo}"
                                   ToolTip="Solo" AutomationProperties.Name="{Binding Name, StringFormat={}{0} solo}" />
                 </UniformGrid>
-                <ScrollViewer Grid.Row="5" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                    <ItemsControl ItemsSource="{Binding AssignedProcessNames}" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding}" Style="{StaticResource Note}" FontSize="11"
-                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding}" />
-                                    <Button Grid.Column="1" Style="{StaticResource GlyphButton}" Content="×" Height="20"
-                                            Command="{Binding DataContext.UnassignAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                            CommandParameter="{Binding}"
-                                            AutomationProperties.Name="{Binding StringFormat=Remove {0} from this channel}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                <ContentPresenter Grid.Row="5" Margin="0,10,0,0" Content="{Binding}" ContentTemplate="{StaticResource AssignedApps}" />
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsSoloMuted}" Value="True">
                     <Setter TargetName="Block" Property="Opacity" Value="0.4" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Mode}" Value="Default">
+                    <Setter TargetName="Fader" Property="Style" Value="{StaticResource FollowFader}" />
+                    <Setter TargetName="MuteKey" Property="IsEnabled" Value="False" />
+                    <Setter TargetName="SoloKey" Property="IsEnabled" Value="False" />
+                </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <!-- Master: same parts, larger fader and readout, no solo and no apps. -->
-        <DataTemplate x:Key="MasterStrip">
+        <DataTemplate x:Key="MicStrip">
             <Grid Margin="4,0">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="30" />
-                    <RowDefinition Height="*" MinHeight="160" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" MinHeight="150" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="72" />
                 </Grid.RowDefinitions>
-                <TextBox Style="{StaticResource LabelEdit}" Text="{Binding Name}" KeyDown="CommitOnEnter"
-                         AutomationProperties.Name="Master name" />
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource StripHeader}" />
                 <Grid Grid.Row="1" Margin="0,10,0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="22" />
                         <ColumnDefinition Width="6" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Slider Grid.Column="1" Width="60" Style="{StaticResource MasterFader}"
+                    <Slider x:Name="Fader" Grid.Column="1" Width="44" Style="{StaticResource Fader}"
+                            Value="{Binding FaderPosition, Mode=TwoWay}" PreviewMouseWheel="Fader_MouseWheel"
+                            AutomationProperties.Name="Microphone volume"
+                            AutomationProperties.HelpText="{Binding VolumeDb, Converter={StaticResource Decibels}}" />
+                    <app:DecibelScale Grid.Column="2" Margin="0,12" Foreground="{DynamicResource MutedBrush}" MinDb="{Binding MinDb}" MaxDb="{Binding MaxDb}" />
+                    <app:LevelMeter Grid.Column="3" Margin="0,12" Level="{Binding MeterLevel}" Peak="{Binding PeakHold}"
+                                    TrackBrush="{DynamicResource RecessedBrush}" FillBrush="{DynamicResource AccentBrush}"
+                                    PeakBrush="{DynamicResource TextBrush}"
+                                    ToolTip="{Binding PeakDb, Converter={StaticResource Decibels}}"
+                                    AutomationProperties.Name="Microphone level" />
+                </Grid>
+                <ContentPresenter Grid.Row="2" Content="{Binding}" ContentTemplate="{StaticResource Readouts}" Tag="13" />
+                <ContentPresenter Grid.Row="3" Margin="0,8,0,0" Content="{Binding}" ContentTemplate="{StaticResource Adjust}" />
+                <ToggleButton x:Name="MuteKey" Grid.Row="4" Style="{StaticResource LedKey}" Content="MUTE" Margin="0,8,0,0"
+                              IsChecked="{Binding Mute}" AutomationProperties.Name="Microphone mute" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Mode}" Value="Default">
+                    <Setter TargetName="Fader" Property="Style" Value="{StaticResource FollowFader}" />
+                    <Setter TargetName="MuteKey" Property="IsEnabled" Value="False" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate x:Key="MasterStrip">
+            <Grid Margin="4,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" MinHeight="150" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="72" />
+                </Grid.RowDefinitions>
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource StripHeader}" />
+                <Grid Grid.Row="1" Margin="0,10,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="22" />
+                        <ColumnDefinition Width="6" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="Fader" Grid.Column="1" Width="60" Style="{StaticResource MasterFader}"
                             Value="{Binding FaderPosition, Mode=TwoWay}" PreviewMouseWheel="Fader_MouseWheel"
                             AutomationProperties.Name="Master volume"
                             AutomationProperties.HelpText="{Binding VolumeDb, Converter={StaticResource Decibels}}" />
-                    <app:DecibelScale Grid.Column="2" Margin="0,14" Foreground="{DynamicResource MutedBrush}" />
+                    <app:DecibelScale Grid.Column="2" Margin="0,14" Foreground="{DynamicResource MutedBrush}" MinDb="{Binding MinDb}" MaxDb="{Binding MaxDb}" />
                     <app:LevelMeter Grid.Column="3" Margin="0,14" Level="{Binding MeterLevel}" Peak="{Binding PeakHold}"
                                     TrackBrush="{DynamicResource RecessedBrush}" FillBrush="{DynamicResource AccentBrush}"
                                     PeakBrush="{DynamicResource TextBrush}"
@@ -131,15 +242,16 @@
                                     AutomationProperties.Name="Master level" />
                 </Grid>
                 <ContentPresenter Grid.Row="2" Content="{Binding}" ContentTemplate="{StaticResource Readouts}" Tag="15" />
-                <UniformGrid Grid.Row="3" Rows="1" Margin="0,10,0,0">
-                    <Button Content="+" FontSize="13" Margin="0,0,3,0" Command="{Binding FineUpCommand}"
-                            AutomationProperties.Name="Master fine volume up" />
-                    <Button Content="−" FontSize="13" Margin="3,0,0,0" Command="{Binding FineDownCommand}"
-                            AutomationProperties.Name="Master fine volume down" />
-                </UniformGrid>
-                <ToggleButton Grid.Row="4" Style="{StaticResource LedKey}" Content="MUTE" Margin="0,8,0,0"
+                <ContentPresenter Grid.Row="3" Margin="0,8,0,0" Content="{Binding}" ContentTemplate="{StaticResource Adjust}" />
+                <ToggleButton x:Name="MuteKey" Grid.Row="4" Style="{StaticResource LedKey}" Content="MUTE" Margin="0,8,0,0"
                               IsChecked="{Binding Mute}" AutomationProperties.Name="Master mute" />
             </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Mode}" Value="Default">
+                    <Setter TargetName="Fader" Property="Style" Value="{StaticResource MasterFollowFader}" />
+                    <Setter TargetName="MuteKey" Property="IsEnabled" Value="False" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
     </Window.Resources>
 
@@ -164,21 +276,37 @@
                       AutomationProperties.Name="Theme" />
         </Grid>
 
+        <!-- Input | app channels | master, separated by engraved seams. -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="104" />
             </Grid.ColumnDefinitions>
-            <ItemsControl ItemsSource="{Binding Channels}" ItemTemplate="{StaticResource ChannelStrip}" Focusable="False">
+            <ContentControl x:Name="MicSlot" Width="92" Content="{Binding Mic}" ContentTemplate="{StaticResource MicStrip}"
+                            Focusable="False">
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Mic}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ContentControl.Style>
+            </ContentControl>
+            <Border Grid.Column="1" Style="{StaticResource SeamV}" Margin="10,0" Visibility="{Binding Visibility, ElementName=MicSlot}" />
+            <ItemsControl Grid.Column="2" ItemsSource="{Binding Channels}" ItemTemplate="{StaticResource ChannelStrip}" Focusable="False">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Rows="1" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
-            <Border Grid.Column="1" Style="{StaticResource SeamV}" Margin="10,0" />
-            <ContentControl Grid.Column="2" Content="{Binding Master}" ContentTemplate="{StaticResource MasterStrip}"
+            <Border Grid.Column="3" Style="{StaticResource SeamV}" Margin="10,0" />
+            <ContentControl Grid.Column="4" Content="{Binding Master}" ContentTemplate="{StaticResource MasterStrip}"
                             Focusable="False" />
         </Grid>
 
@@ -241,6 +369,6 @@
         </Grid>
 
         <TextBlock Grid.Row="4" Style="{StaticResource Note}" FontSize="11" TextWrapping="Wrap" Margin="4,14,4,0"
-                   Text="On-screen faders. The SC3's own faders are not read by the PC." />
+                   Text="On-screen faders. The SC3's own faders are not read by the PC, and their range can only be changed by its firmware. Default follows Windows and changes nothing unless you set a base level; Custom lets SC3 Studio set the volume." />
     </Grid>
 </Window>

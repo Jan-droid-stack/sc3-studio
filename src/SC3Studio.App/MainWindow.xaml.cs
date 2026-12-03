@@ -73,6 +73,42 @@ public partial class MainWindow : Window
             BindingOperations.GetBindingExpression((TextBox)sender, TextBox.TextProperty)?.UpdateSource();
     }
 
+    // Base level (Default mode). Steps start from the current level when no base is set ("Factory"),
+    // stay inside the strip's dB range, and grow until the view model's snapping actually moves the value.
+    private void BaseStep(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        StepBase(button.DataContext, double.Parse((string)button.CommandParameter, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    private void BaseBox_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Delta != 0)
+        {
+            StepBase(((FrameworkElement)sender).DataContext, e.Delta > 0 ? 0.5 : -0.5);
+            e.Handled = true;
+        }
+    }
+
+    private void BaseReset(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is ChannelViewModel channel)
+            channel.BaseDb = null;
+    }
+
+    private static void StepBase(object? context, double step)
+    {
+        if (context is not ChannelViewModel channel)
+            return;
+        double start = channel.BaseDb ?? channel.VolumeDb;
+        for (int i = 1; i <= 8; i++)
+        {
+            channel.BaseDb = Math.Clamp(start + step * i, channel.MinDb, channel.MaxDb);
+            if (channel.BaseDb is { } now && Math.Abs(now - start) > 1e-6)
+                return;
+        }
+    }
+
     private void AppChannel_Changed(object sender, SelectionChangedEventArgs e)
     {
         var box = (ComboBox)sender;

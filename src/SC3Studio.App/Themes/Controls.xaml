@@ -136,6 +136,9 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Overlay" Property="Background" Value="{DynamicResource HoverBrush}" />
                         </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Led" Property="Fill" Value="{DynamicResource AccentBrush}" />
                             <Setter TargetName="Led" Property="Stroke" Value="{x:Null}" />
@@ -273,6 +276,43 @@
                             <Setter TargetName="PART_ContentHost" Property="Visibility" Value="Visible" />
                             <Setter TargetName="Label" Property="Visibility" Value="Hidden" />
                             <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Inline value (dB): plain monospaced text that becomes an edit well while focused. -->
+    <Style x:Key="InlineEdit" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="MinHeight" Value="22" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Grid>
+                        <Border x:Name="Hover" CornerRadius="4" Background="Transparent" />
+                        <Control x:Name="Well" Template="{StaticResource WellTemplate}" Focusable="False" IsTabStop="False"
+                                 Visibility="Hidden" />
+                        <Border x:Name="Ring" CornerRadius="4" BorderThickness="1.5" BorderBrush="Transparent" />
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True" />
+                                <Condition Property="IsReadOnly" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Hover" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </MultiTrigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Well" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                        </Trigger>
+                        <Trigger Property="Validation.HasError" Value="True">
+                            <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -426,6 +466,26 @@
         </Setter>
     </Style>
 
+    <!-- Default mode: the cap is an outline that follows the real level; nothing is lit, nothing is written. -->
+    <Style x:Key="FollowCap" TargetType="Thumb">
+        <Setter Property="Height" Value="{DynamicResource FaderCapHeight}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Grid Width="{DynamicResource FaderCapWidth}">
+                        <Border CornerRadius="4" Background="{DynamicResource RecessedBrush}" BorderThickness="1.5"
+                                BorderBrush="{DynamicResource MutedBrush}" Opacity="0.85">
+                            <Rectangle Height="2" Margin="7,0" VerticalAlignment="Center" Fill="{DynamicResource MutedBrush}" />
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="FaderCapStyle" TargetType="Thumb" BasedOn="{StaticResource FaderCap}" />
+    <Style x:Key="FaderLitStyle" TargetType="RepeatButton" BasedOn="{StaticResource TrackLit}" />
+
     <Style x:Key="Fader" TargetType="Slider">
         <Setter Property="Orientation" Value="Vertical" />
         <Setter Property="Minimum" Value="0" />
@@ -442,13 +502,13 @@
                                 BorderBrush="{DynamicResource RecessedEdgeBrush}" BorderThickness="1" />
                         <Track x:Name="PART_Track">
                             <Track.DecreaseRepeatButton>
-                                <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource TrackLit}" />
+                                <RepeatButton Command="Slider.DecreaseLarge" Style="{DynamicResource FaderLitStyle}" />
                             </Track.DecreaseRepeatButton>
                             <Track.IncreaseRepeatButton>
                                 <RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource TrackSpace}" />
                             </Track.IncreaseRepeatButton>
                             <Track.Thumb>
-                                <Thumb Style="{StaticResource FaderCap}" />
+                                <Thumb Style="{DynamicResource FaderCapStyle}" />
                             </Track.Thumb>
                         </Track>
                     </Grid>
@@ -463,6 +523,67 @@
             <sys:Double x:Key="FaderCapWidth">56</sys:Double>
             <sys:Double x:Key="FaderCapHeight">40</sys:Double>
         </Style.Resources>
+    </Style>
+
+    <Style x:Key="FollowFader" TargetType="Slider" BasedOn="{StaticResource Fader}">
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Focusable" Value="False" />
+        <Style.Resources>
+            <Style x:Key="FaderCapStyle" TargetType="Thumb" BasedOn="{StaticResource FollowCap}" />
+            <Style x:Key="FaderLitStyle" TargetType="RepeatButton" BasedOn="{StaticResource TrackSpace}" />
+        </Style.Resources>
+    </Style>
+    <Style x:Key="MasterFollowFader" TargetType="Slider" BasedOn="{StaticResource FollowFader}">
+        <Style.Resources>
+            <sys:Double x:Key="FaderTrackWidth">10</sys:Double>
+            <sys:Double x:Key="FaderCapWidth">56</sys:Double>
+            <sys:Double x:Key="FaderCapHeight">40</sys:Double>
+        </Style.Resources>
+    </Style>
+
+    <!-- Mode switch: quiet text with an LED; lit means SC3 Studio controls this volume (Custom). -->
+    <Style x:Key="ModeToggle" TargetType="ToggleButton">
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Box" CornerRadius="4" Background="Transparent" Padding="4,0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Grid Width="12" Height="12" Margin="0,0,3,0">
+                                <Ellipse x:Name="Glow" Fill="{DynamicResource AccentGlowBrush}" Opacity="0" />
+                                <Ellipse x:Name="Led" Width="6" Height="6" Fill="{DynamicResource RecessedBrush}"
+                                         Stroke="{DynamicResource MutedBrush}" StrokeThickness="1" />
+                            </Grid>
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Led" Property="Fill" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="Led" Property="Stroke" Value="{x:Null}" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Glow" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Glow" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- Thin vertical scroll bar; scroll viewers in the window disable horizontal scrolling. -->

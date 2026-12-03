@@ -47,36 +47,43 @@ public sealed class LevelMeter : FrameworkElement
     }
 }
 
-/// <summary>dB marks for the level meter (0, −6, −12, −24, −36, −48), right-aligned.</summary>
+/// <summary>Between fader and meter: the fader's dB range at its ends (MaxDb at the top, MinDb at the bottom, next to the fader)
+/// and unlabelled meter ticks at 0, −6, −12, −24, −36 and −48 dB (next to the meter). Intermediate fader marks are not drawn,
+/// because the position-to-dB mapping depends on each channel's curve.</summary>
 public sealed class DecibelScale : FrameworkElement
 {
-    private static readonly int[] Marks = [0, -6, -12, -24, -36, -48];
+    private static readonly int[] MeterMarks = [0, -6, -12, -24, -36, -48];
 
-    public static readonly DependencyProperty ForegroundProperty = DependencyProperty.Register(nameof(Foreground), typeof(Brush),
-        typeof(DecibelScale), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty ForegroundProperty = Register(nameof(Foreground), (Brush?)null);
+    public static readonly DependencyProperty MinDbProperty = Register(nameof(MinDb), -96d);
+    public static readonly DependencyProperty MaxDbProperty = Register(nameof(MaxDb), 0d);
 
     public Brush? Foreground { get => (Brush?)GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
+    public double MinDb { get => (double)GetValue(MinDbProperty); set => SetValue(MinDbProperty, value); }
+    public double MaxDb { get => (double)GetValue(MaxDbProperty); set => SetValue(MaxDbProperty, value); }
 
-    protected override Size MeasureOverride(Size availableSize) => new(20, 0);
+    private static DependencyProperty Register<T>(string name, T value) =>
+        DependencyProperty.Register(name, typeof(T), typeof(DecibelScale),
+            new FrameworkPropertyMetadata(value, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    protected override Size MeasureOverride(Size availableSize) => new(22, 0);
+
+    private static string Label(double db) =>
+        db <= -95.9 ? "−∞" : db < -0.05 ? "−" + Math.Round(-db) : db > 0.05 ? "+" + Math.Round(db) : "0";
 
     protected override void OnRender(DrawingContext context)
     {
         double h = ActualHeight, w = ActualWidth;
-        var face = new Typeface("Consolas");
+        foreach (int mark in MeterMarks)
+            context.DrawRectangle(Foreground, null, new Rect(w - 3, Math.Clamp(h - LevelMeter.FromDb(mark) * h, 0, h - 1), 3, 1));
+
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        double lastLabel = double.NegativeInfinity;
-        foreach (int mark in Marks)
-        {
-            double y = h - LevelMeter.FromDb(mark) * h;
-            context.DrawRectangle(Foreground, null, new Rect(w - 2, Math.Clamp(y, 0, h - 1), 2, 1));
-            // On short meters, skip a label that would overlap the one above it; its tick stays.
-            var text = new FormattedText(mark == 0 ? "0" : "−" + -mark, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                face, 10, Foreground, dpi);
-            double top = Math.Clamp(y - text.Height / 2, 0, Math.Max(0, h - text.Height));
-            if (top < lastLabel)
-                continue;
-            lastLabel = top + text.Height;
-            context.DrawText(text, new Point(w - text.Width - 3, top));
-        }
+        var face = new Typeface("Consolas");
+        FormattedText Text(double db) =>
+            new(Label(db), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, 10, Foreground, dpi);
+        var top = Text(MaxDb);
+        var bottom = Text(MinDb);
+        context.DrawText(top, new Point(0, 0));
+        context.DrawText(bottom, new Point(0, Math.Max(top.Height, h - bottom.Height)));
     }
 }
