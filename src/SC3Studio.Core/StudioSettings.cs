@@ -14,6 +14,8 @@ public sealed record StudioSettings(
     public const int CurrentVersion = 2;
     internal const int OldestVersion = 1;
 
+    public string Theme { get; init; } = "Dark";
+
     public static StudioSettings CreateDefaults() => new(CurrentVersion, [
         new("Game", false, new(), ["FortniteClient-Win64-Shipping"]),
         new("Chat", false, new(), ["Discord"]),

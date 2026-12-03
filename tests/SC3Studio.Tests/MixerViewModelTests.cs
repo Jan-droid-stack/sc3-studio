@@ -308,6 +308,36 @@ public sealed class MixerViewModelTests
         Assert.Equal(UsbMic, restarted.Ui.Read(() => restarted.Mixer.SelectedInputDevice));
     }
 
+    [Fact]
+    public async Task ThemeChangeNotifiesAndSavesAfterDebounce()
+    {
+        await using var test = await MixerTest.StartAsync();
+        Assert.Equal(["Dark", "Light", "Graphite", "Paper"], test.Mixer.ThemeNames);
+        int themeChanges = 0;
+        test.Mixer.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(MixerViewModel.Theme))
+                themeChanges++;
+        };
+        test.Ui.Post(() => test.Mixer.Theme = "Graphite");
+
+        Assert.Equal(1, themeChanges);
+        await test.AdvanceAsync(999);
+        Assert.Equal("Dark", test.Store.Load().Theme);
+        await test.AdvanceAsync(1);
+        await using var restarted = await MixerTest.StartAsync(test.Store.Load());
+        Assert.Equal("Graphite", restarted.Mixer.Theme);
+    }
+
+    [Fact]
+    public async Task UnknownSavedThemeFallsBackToDarkAndLogsWarning()
+    {
+        await using var test = await MixerTest.StartAsync(Settings() with { Theme = "UnknownTheme" });
+
+        Assert.Equal("Dark", test.Mixer.Theme);
+        Assert.Contains("Unknown saved theme UnknownTheme", File.ReadAllText(test.LogPath));
+    }
+
     private static AudioSession Session(string id) =>
         new(new(Speakers.Id, id), 42, "player", "Media player", null, AudioSessionState.Active, false);
 

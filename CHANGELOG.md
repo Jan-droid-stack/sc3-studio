@@ -7,3 +7,4 @@
 - Audio engine: lists devices and controls endpoint and per-app volume through standard Windows Core Audio (no UI yet).
 - Volume curves (linear, logarithmic, custom), saved settings and a local log file for the mixer (logic only, not in the app yet).
 - Mixer logic (channels, per-app assignment, device choice, meters, saved volumes) behind the empty window; apps keep their volume when the mixer starts.
+- The chosen theme is remembered between app starts.

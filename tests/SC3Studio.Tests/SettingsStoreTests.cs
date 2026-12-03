@@ -18,6 +18,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(StudioSettings.CurrentVersion, settings.Version);
         Assert.Equal(["Game", "Chat", "Music", "Browser"], settings.Channels.Select(channel => channel.Name));
         Assert.Equal(30, settings.MeterRateHz);
+        Assert.Equal("Dark", settings.Theme);
         Assert.Null(settings.OutputDeviceId);
         Assert.Null(settings.InputDeviceId);
         Assert.False(File.Exists(SettingsPath));
@@ -31,12 +32,13 @@ public sealed class SettingsStoreTests : IDisposable
         var curve = new FaderCurveOptions(FaderCurveKind.Custom, 0.1, 0.9, 0.05, 0.1, 0.02, -40,
             [new(0, 0), new(0.5, 0.2), new(1, 1)]);
         store.Save(new(StudioSettings.CurrentVersion, [new("Voice", true, curve, ["discord", "teams"])],
-            "render-id", "capture-id", 45));
+            "render-id", "capture-id", 45) { Theme = "Paper" });
 
         var loaded = store.Load();
         Assert.Equal("render-id", loaded.OutputDeviceId);
         Assert.Equal("capture-id", loaded.InputDeviceId);
         Assert.Equal(45, loaded.MeterRateHz);
+        Assert.Equal("Paper", loaded.Theme);
         var channel = Assert.Single(loaded.Channels);
         Assert.Equal("Voice", channel.Name);
         Assert.True(channel.Mute);
@@ -74,6 +76,7 @@ public sealed class SettingsStoreTests : IDisposable
 
         var loaded = store.Load();
         Assert.Equal(StudioSettings.CurrentVersion, loaded.Version);
+        Assert.Equal("Dark", loaded.Theme);
         Assert.Null(Assert.Single(loaded.Channels).Volume);
         store.Save(loaded with { Channels = [loaded.Channels[0] with { Volume = 0.4 }] });
         Assert.Equal(0.4, store.Load().Channels[0].Volume);

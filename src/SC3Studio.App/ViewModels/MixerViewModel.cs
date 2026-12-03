@@ -34,6 +34,7 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
     private AudioDevice? selectedInputDevice;
     private string? preferredOutputId;
     private string? preferredInputId;
+    private string theme;
     private VolumeTarget masterVolume = new();
     private IReadOnlyList<AudioPeak>? pendingPeaks;
     private TimeSpan? saveDue;
@@ -53,6 +54,13 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
         meterRateHz = settings.MeterRateHz;
         preferredOutputId = settings.OutputDeviceId;
         preferredInputId = settings.InputDeviceId;
+        if (ThemeNames.Contains(settings.Theme))
+            theme = settings.Theme;
+        else
+        {
+            theme = "Dark";
+            logger.LogWarning("Unknown saved theme {Theme}. Using {FallbackTheme}.", settings.Theme, theme);
+        }
 
         var channels = new List<ChannelViewModel>(settings.Channels.Count);
         foreach (var channelSettings in settings.Channels)
@@ -89,6 +97,17 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
     public IReadOnlyList<RunningApp> RunningApps => runningApps;
     public ICommand AssignAppCommand { get; }
     public ICommand UnassignAppCommand { get; }
+    public IReadOnlyList<string> ThemeNames { get; } = Array.AsReadOnly(new[] { "Dark", "Light", "Graphite", "Paper" });
+
+    public string Theme
+    {
+        get => theme;
+        set
+        {
+            if (ThemeNames.Contains(value) && Set(ref theme, value))
+                SettingsChanged();
+        }
+    }
 
     public AudioDevice? SelectedOutputDevice
     {
@@ -419,7 +438,7 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
         try
         {
             store.Save(new(StudioSettings.CurrentVersion, Channels.Select(channel => channel.CaptureSettings()).ToArray(),
-                preferredOutputId, preferredInputId, meterRateHz));
+                preferredOutputId, preferredInputId, meterRateHz) { Theme = Theme });
             saveDue = null;
         }
         catch (Exception error)
