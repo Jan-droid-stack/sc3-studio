@@ -14,7 +14,7 @@ A digital mixer on screen with 4 or more large virtual faders, so volume can be 
 
 ## What exists today
 
-The mixer window ([P2-4 note](../Verification/P2-4%20Mixer%20Window.md), [themes](Themes.md)): four channel strips and a master with faders, percent boxes, fine buttons, mute, meters with peak hold and assigned apps; device pickers; a list of running apps with a channel picker. These are on-screen faders; the SC3's own faders are not read by the PC.
+The mixer window ([P2-5 redesign](../Verification/P2-5%20Mixer%20Redesign.md), [P2-4 note](../Verification/P2-4%20Mixer%20Window.md), [themes](Themes.md), [design system](../DESIGN.md)): four channel strips and a master with faders, percent and dB readouts, fine keys, mute and solo, segmented meters with peak hold and dB marks, and assigned apps; device pickers; a list of running apps with a channel picker. These are on-screen faders; the SC3's own faders are not read by the PC.
 
 The mixer view models in `SC3Studio.App` ([P2-3 note](../Verification/P2-3%20Mixer%20View%20Models.md)): channels with app assignment, master, device choice with fallback to the Windows default, meters, saved settings. A channel never overwrites an app's volume until it knows one (saved, chosen on screen, or read from the app).
 

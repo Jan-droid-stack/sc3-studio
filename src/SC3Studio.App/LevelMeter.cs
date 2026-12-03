@@ -1,12 +1,15 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 
 namespace SC3Studio.App;
 
-/// <summary>Slim vertical level bar with a peak-hold tick. Levels are linear amplitude (0 to 1), drawn on a -60 to 0 dB scale.</summary>
+/// <summary>Segmented vertical level meter with a peak-hold segment. Levels are linear amplitude (0 to 1),
+/// drawn on a fixed −60 to 0 dB scale shared with <see cref="DecibelScale"/>.</summary>
 public sealed class LevelMeter : FrameworkElement
 {
-    private const double FloorDb = -60;
+    internal const double FloorDb = -60;
+    private const double Step = 3, Lit = 2;
 
     public static readonly DependencyProperty LevelProperty = Register(nameof(Level), 0d);
     public static readonly DependencyProperty PeakProperty = Register(nameof(Peak), 0d);
@@ -24,17 +27,56 @@ public sealed class LevelMeter : FrameworkElement
         DependencyProperty.Register(name, typeof(T), typeof(LevelMeter),
             new FrameworkPropertyMetadata(value, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    private static double Fraction(double level) =>
-        level <= 0 ? 0 : Math.Clamp((20 * Math.Log10(level) - FloorDb) / -FloorDb, 0, 1);
+    internal static double FromDb(double db) => Math.Clamp((db - FloorDb) / -FloorDb, 0, 1);
+
+    private static double Fraction(double level) => level <= 0 ? 0 : FromDb(20 * Math.Log10(level));
 
     protected override void OnRender(DrawingContext context)
     {
         double w = ActualWidth, h = ActualHeight;
-        context.DrawRoundedRectangle(TrackBrush, null, new Rect(0, 0, w, h), 2, 2);
-        double fill = Fraction(Level) * h;
-        context.DrawRoundedRectangle(FillBrush, null, new Rect(0, h - fill, w, fill), 2, 2);
-        double peak = Fraction(Peak);
-        if (peak > 0)
-            context.DrawRectangle(PeakBrush, null, new Rect(0, Math.Min(h - 2, h - peak * h), w, 2));
+        int count = (int)(h / Step);
+        if (count <= 0)
+            return;
+        int lit = (int)Math.Round(Fraction(Level) * count);
+        int peak = (int)Math.Round(Fraction(Peak) * count) - 1;
+        for (int i = 0; i < count; i++)
+        {
+            var brush = i == peak && peak >= lit ? PeakBrush : i < lit ? FillBrush : TrackBrush;
+            context.DrawRectangle(brush, null, new Rect(0, h - (i + 1) * Step, w, Lit));
+        }
+    }
+}
+
+/// <summary>dB marks for the level meter (0, −6, −12, −24, −36, −48), right-aligned.</summary>
+public sealed class DecibelScale : FrameworkElement
+{
+    private static readonly int[] Marks = [0, -6, -12, -24, -36, -48];
+
+    public static readonly DependencyProperty ForegroundProperty = DependencyProperty.Register(nameof(Foreground), typeof(Brush),
+        typeof(DecibelScale), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public Brush? Foreground { get => (Brush?)GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
+
+    protected override Size MeasureOverride(Size availableSize) => new(20, 0);
+
+    protected override void OnRender(DrawingContext context)
+    {
+        double h = ActualHeight, w = ActualWidth;
+        var face = new Typeface("Consolas");
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        double lastLabel = double.NegativeInfinity;
+        foreach (int mark in Marks)
+        {
+            double y = h - LevelMeter.FromDb(mark) * h;
+            context.DrawRectangle(Foreground, null, new Rect(w - 2, Math.Clamp(y, 0, h - 1), 2, 1));
+            // On short meters, skip a label that would overlap the one above it; its tick stays.
+            var text = new FormattedText(mark == 0 ? "0" : "−" + -mark, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                face, 10, Foreground, dpi);
+            double top = Math.Clamp(y - text.Height / 2, 0, Math.Max(0, h - text.Height));
+            if (top < lastLabel)
+                continue;
+            lastLabel = top + text.Height;
+            context.DrawText(text, new Point(w - text.Width - 3, top));
+        }
     }
 }

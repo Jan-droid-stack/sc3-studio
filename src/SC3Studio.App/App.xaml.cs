@@ -12,6 +12,7 @@ public partial class App : Application
     private ILogger? logger;
     private IAudioEngine? engine;
     private MixerViewModel? mixer;
+    private System.Windows.Threading.DispatcherTimer? demoTimer;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -30,6 +31,7 @@ public partial class App : Application
                 AudioRole.Multimedia), new(0.75f, false));
             await fake.AddDeviceAsync(new("fake-input", "Fake microphone", AudioFlow.Capture, AudioDeviceState.Active,
                 AudioRole.Multimedia));
+            StartDemoAudio(fake);
         }
         else
         {
@@ -50,8 +52,31 @@ public partial class App : Application
         MainWindow.Show();
     }
 
+    // --fake-audio only: a few demo apps with moving levels, so the window can be seen working without real audio.
+    private void StartDemoAudio(FakeAudioEngine fake)
+    {
+        (string Name, float Volume)[] apps = [("Discord", 0.8f), ("Spotify", 0.55f), ("chrome", 0.3f), ("notepad", 0.7f)];
+        var ids = new List<AudioSessionId>();
+        for (int i = 0; i < apps.Length; i++)
+        {
+            var id = new AudioSessionId("fake-output", $"demo-{i}");
+            ids.Add(id);
+            _ = fake.AddSessionAsync(new(id, (uint)(100 + i), apps[i].Name, apps[i].Name, null, AudioSessionState.Active, false),
+                new(apps[i].Volume, false));
+        }
+        double time = 0;
+        demoTimer = new(TimeSpan.FromMilliseconds(100), System.Windows.Threading.DispatcherPriority.Background, (_, _) =>
+        {
+            time += 0.1;
+            for (int i = 0; i < ids.Count; i++)
+                _ = fake.SetPeakAsync(ids[i], (float)(0.35 + 0.3 * Math.Sin(time * (1 + i * 0.4) + i)));
+            _ = fake.SetPeakAsync("fake-output", (float)(0.4 + 0.3 * Math.Sin(time * 1.3)));
+        }, Dispatcher);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        demoTimer?.Stop();
         try
         {
             mixer?.Dispose();

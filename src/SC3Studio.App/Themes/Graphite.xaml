@@ -1,11 +1,41 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="WindowBrush" Color="#26282B" />
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#30333A" />
-    <SolidColorBrush x:Key="HoverBrush" Color="#3B3F47" />
-    <SolidColorBrush x:Key="BorderBrush" Color="#868A92" />
-    <SolidColorBrush x:Key="TextBrush" Color="#E8E9EB" />
-    <SolidColorBrush x:Key="MutedBrush" Color="#B6B9BF" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#A5B8A8" />
-    <SolidColorBrush x:Key="OnAccentBrush" Color="#1A1C1E" />
+    <!-- Graphite theme tokens. Every theme defines the same keys; see DESIGN.md. -->
+    <Color x:Key="BaseTopColor">#2A2D32</Color>
+    <LinearGradientBrush x:Key="BaseBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#2A2D32" />
+        <GradientStop Offset="1" Color="#222529" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="SurfaceBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#383C43" />
+        <GradientStop Offset="1" Color="#2D3136" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="SurfaceFlatBrush" Color="#30343A" />
+    <SolidColorBrush x:Key="RecessedBrush" Color="#1C1F23" />
+    <LinearGradientBrush x:Key="RecessedShadeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#90101215" />
+        <GradientStop Offset="1" Color="#00101215" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="RaisedEdgeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#4B5059" />
+        <GradientStop Offset="1" Color="#1E2125" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="RecessedEdgeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#131518" />
+        <GradientStop Offset="1" Color="#3B4048" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ShadowBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#66000000" />
+        <GradientStop Offset="1" Color="#00000000" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="GrooveDarkBrush" Color="#1A1C20" />
+    <SolidColorBrush x:Key="GrooveLightBrush" Color="#33373D" />
+    <SolidColorBrush x:Key="TextBrush" Color="#D7DADF" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#9AA0A9" />
+    <SolidColorBrush x:Key="EngraveBrush" Color="#858B94" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#9BBCCB" />
+    <SolidColorBrush x:Key="AccentGlowBrush" Color="#409BBCCB" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#1C1F23" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#0CFFFFFF" />
+    <SolidColorBrush x:Key="PressedBrush" Color="#18000000" />
 </ResourceDictionary>

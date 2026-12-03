@@ -41,6 +41,10 @@ Fake audio only, no private data on screen. Fake mode has no running apps, so th
 | Graphite | ![Graphite normal](../Attachments/P2-4-graphite-normal.png) | ![Graphite compact](../Attachments/P2-4-graphite-compact.png) |
 | Paper | ![Paper normal](../Attachments/P2-4-paper-normal.png) | ![Paper compact](../Attachments/P2-4-paper-compact.png) |
 
+## Correction (2026-12-03)
+
+The Dark screenshot at this commit actually shows the Paper theme: the capture script reused a saved theme from an earlier run. The window was redesigned in [P2-5](P2-5%20Mixer%20Redesign.md), whose screenshots are checked per theme.
+
 ## Not verified
 
 - No real audio: faders were never moved against real apps or devices.

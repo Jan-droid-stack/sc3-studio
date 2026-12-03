@@ -9,3 +9,4 @@
 - Mixer logic (channels, per-app assignment, device choice, meters, saved volumes) behind the empty window; apps keep their volume when the mixer starts.
 - The chosen theme is remembered between app starts.
 - Mixer window: four channel strips and a master with on-screen faders, meters, device pickers and app assignment, in four calm themes (Dark, Light, Graphite, Paper). Checked with fake audio only.
+- Mixer redesign: the window now looks like a piece of graphite audio hardware, with carved fader tracks, tactile fader caps, dB marks, segmented meters and mute and solo keys with LEDs. Checked with fake audio only.
