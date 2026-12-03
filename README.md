@@ -6,7 +6,7 @@ The SC3 hardware stays as it is. The software compensates for the short fader tr
 
 ## Status
 
-Phase 1 (hardware discovery) has started. Nothing is usable yet. See ROADMAP.md and WORK_QUEUE.md.
+Phase 1 (hardware discovery) has started. The diagnostic utility collects data for hardware research. See ROADMAP.md and WORK_QUEUE.md.
 
 ## Principles
 
@@ -23,5 +23,19 @@ Requires Windows 11 and the .NET 10 SDK. Run these commands from the repository 
 dotnet build SC3Studio.slnx -c Debug
 dotnet test SC3Studio.slnx -c Debug
 dotnet run --project .\src\SC3Studio.App\SC3Studio.App.csproj
-dotnet run --project .\src\SC3Studio.Diagnostics\SC3Studio.Diagnostics.csproj
 ```
+
+## Diagnostic utility
+
+From the repository root in PowerShell, run these commands to inventory devices or capture HID input and audio measurements.
+
+```powershell
+dotnet run --project .\src\SC3Studio.Diagnostics\SC3Studio.Diagnostics.csproj -- inventory
+dotnet run --project .\src\SC3Studio.Diagnostics\SC3Studio.Diagnostics.csproj -- capture --audio
+```
+
+During capture, type a label and press Enter before moving a control, then press Enter again to end the segment. Type `q` and press Enter, or press Ctrl+C, to finish. Add `--seconds 30` to stop automatically after 30 seconds.
+
+The utility prints the full path of the archive at the end. By default it lands in `logs\diag-<yyyyMMdd-HHmmss>.zip` under the repository root. Use `--out <dir>` to change the output directory. Audio capture saves RMS levels and frequency peaks only.
+
+The descriptor hex in the inventory comes from HidSharp's reconstruction of Windows HID metadata.
