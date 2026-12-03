@@ -1,6 +1,6 @@
 # P2-1: audio engine
 
-Commit `26c4294`, 2026-12-03. Design: [ARCHITECTURE.md](../ARCHITECTURE.md).
+Commit `fadfdfb`, 2026-12-03. Design: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## What was built
 

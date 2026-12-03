@@ -4,7 +4,7 @@ Newest first. [CHANGELOG.md](../CHANGELOG.md) is the short, user-facing list; th
 
 | Date | What changed | Evidence | Limits |
 | --- | --- | --- | --- |
-| 2026-12-03 · P2-1 | Audio engine: device list, endpoint and per-app volume, meters, in-memory fake (`26c4294`) | [P2-1 note](../Verification/P2-1%20Audio%20Engine.md) · [Architecture](../ARCHITECTURE.md) | 21 tests pass; no real unplug, session expiry or volume write tested |
+| 2026-12-03 · P2-1 | Audio engine: device list, endpoint and per-app volume, meters, in-memory fake (`fadfdfb`) | [P2-1 note](../Verification/P2-1%20Audio%20Engine.md) · [Architecture](../ARCHITECTURE.md) | 21 tests pass; no real unplug, session expiry or volume write tested |
 | 2026-12-03 · P1-3 | Wrote up the first SC3 test run: device identity, interfaces, per-control results, compatibility matrix (`77b457e`) | [P1-3 note](../Verification/P1-3%20Hardware%20Test%20Run.md) · [Hardware research](../HARDWARE_RESEARCH.md) | 0 HID reports; pads once each; no writes tested |
 | 2026-12-03 · Licence | Published the project under the MIT licence (`c83737e`) | [LICENSE](../LICENSE) | Not a verification task |
 | 2026-12-03 · P1-2 | Read-only diagnostic tool: device inventory, HID and audio capture (`cb5287f`) | [P1-2 note](../Verification/P1-2%20Diagnostic%20Utility.md) | 15 tests pass; HID capture never saw a real report |
