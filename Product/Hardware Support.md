@@ -8,6 +8,7 @@ Only what was seen on Jan's SC3 in two runs on 2026-12-03 counts as verified. De
 | Windows playback and capture devices | Verified (listed; capture recorded for 158.6 s) |
 | Pad presses visible as audio bursts | Verified that something happens; telling pads apart is untested |
 | Faders, mute and monitor buttons over HID | Not observed (0 reports) |
+| Windows volume range of the playback and capture devices | Verified (read only): 0 to +16 dB in steps of about 0.0039 dB, both currently at +16 dB |
 | Mute state, LEDs, RGB, mic gain | Untested |
 | Change how many dB a physical slider moves | Not possible: the range is in firmware and FIFINE publishes no protocol or software for it |
 

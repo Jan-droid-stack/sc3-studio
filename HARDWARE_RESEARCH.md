@@ -93,7 +93,8 @@ Values: **verified** (observed on Jan's device), **not possible** (shown not to 
 | Change the physical fader's dB range | not possible (2026-12-03) | FIFINE offers no control software for the SC3: its [FAQ](https://fifinemicrophone.com/blogs/news/sc3-faqs) says the SC3 is not compatible with fifine genie software, and its [input/output tutorial](https://intercom.help/fifine/en/articles/13608879-sc3-tutorial-how-fifine-sc3-s-input-output-work) says per-app control is done on the PC. Phase 1 saw no HID data from the faders. The range therefore lives in firmware with no documented protocol, and changing it would mean modifying firmware, which the safety rules forbid. |
 | Mute LED / state writable | untested | No output report was sent (read-only rule). The vendor interface has a 256-byte output report, purpose unknown. |
 | RGB lighting controllable | untested | No write was attempted. |
-| Mic gain readable or controllable | untested | Not tried. A Windows audio endpoint property read was not part of the tool. |
+| Windows endpoint dB range of the SC3 playback and capture devices | verified (read only) | Read with the Windows endpoint volume API on 2026-12-04: both endpoints run from 0 dB (quietest) to +16 dB, in steps of about 0.0039 dB, and both were at +16 dB. Nothing was written. |
+| Mic gain readable or controllable | readable (Windows capture level); writing untested | The capture endpoint's Windows level is readable (see the row above). Whether it changes the SC3's own mic gain is untested; no write was tried. |
 | Software volume per app via Windows audio sessions | untested | Not part of phase 1; no device-specific part is needed to try it. |
 
 ## Prior art

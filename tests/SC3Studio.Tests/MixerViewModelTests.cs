@@ -20,6 +20,245 @@ public sealed class MixerViewModelTests
     private static readonly AudioSession Second = Session("second");
     private static readonly AudioSession OtherSession = Session("other") with { ProcessName = "other" };
 
+    [Fact]
+    public async Task DefaultFollowsWindowsAndIgnoresLiveEditsAndSolo()
+    {
+        var settings = SoloSettings();
+        settings = settings with
+        {
+            Channels = [settings.Channels[0] with { Mode = ChannelMode.Default, Volume = 0.9, Mute = true }, settings.Channels[1]],
+            Master = settings.Master with { Volume = 0.9, Mute = true },
+            Mic = settings.Mic with { Volume = 0.9 }
+        };
+        await using var test = await MixerTest.StartAsync(settings, First);
+        await test.Until(() => test.Channel.VolumePercent == 12.5 && test.Mixer.Master.VolumePercent == 50 &&
+            test.Mixer.Mic.VolumePercent == 62.5);
+        await test.AddAsync(OtherSession);
+        test.Ui.Post(() =>
+        {
+            test.Channel.FaderPosition = 0.8;
+            test.Channel.VolumePercent = 80;
+            test.Channel.VolumeDb = -5;
+            test.Channel.FineUpCommand.Execute(null);
+            test.Channel.Mute = true;
+            test.Channel.Solo = true;
+            test.Channel.BaseDb = null;
+            test.Mixer.Master.Mute = true;
+            test.Mixer.Mic.VolumePercent = 30;
+            test.Mixer.Mic.Mute = false;
+            test.Mixer.Channels[1].Solo = true;
+        });
+        await test.AddAsync(Second);
+
+        Assert.False(test.Channel.IsCustom);
+        Assert.False(test.Channel.Solo);
+        Assert.False(test.Channel.IsSoloMuted);
+        Assert.Equal(new AudioVolume(0.125f, false), await test.Engine.GetSessionVolumeAsync(First.Id));
+        Assert.Equal(new AudioVolume(0.125f, false), await test.Engine.GetSessionVolumeAsync(Second.Id));
+        Assert.Equal(new AudioVolume(0.5f, false), await test.Engine.GetEndpointVolumeAsync(Speakers.Id));
+        Assert.Equal(new AudioVolume(0.625f, true), await test.Engine.GetEndpointVolumeAsync(Mic.Id));
+
+        await test.Engine.SetSessionVolumeAsync(First.Id, 0.5f);
+        await test.Engine.SetSessionMuteAsync(First.Id, true);
+        await test.Until(() => test.Channel.FaderPosition == 0.5 && test.Channel.Mute);
+        Assert.Equal(20 * Math.Log10(0.5), test.Ui.Read(() => test.Channel.VolumeDb), 10);
+        Assert.Equal(new AudioVolume(0.125f, false), await test.Engine.GetSessionVolumeAsync(Second.Id));
+    }
+
+    [Fact]
+    public async Task DefaultBaseDbAppliesOnSetRestartAndNewSessionButFollowsExternalChanges()
+    {
+        await using var test = await MixerTest.StartAsync(Settings(processes: ["player"], mode: ChannelMode.Default), First);
+        await test.Until(() => test.Channel.VolumePercent == 12.5);
+        test.Ui.Post(() => test.Channel.BaseDb = 2);
+        Assert.Null(test.Channel.BaseDb);
+        Assert.Equal(0.125f, (await test.Engine.GetSessionVolumeAsync(First.Id))!.Value.Volume);
+
+        test.Ui.Post(() => test.Channel.BaseDb = -10);
+        float target = (float)Math.Pow(10, -10d / 20);
+        Assert.Equal(new AudioVolume(target, false), await test.Engine.GetSessionVolumeAsync(First.Id));
+        await test.Until(() => Math.Abs(test.Channel.VolumeDb + 10) < 0.00001);
+        await test.Engine.SetSessionVolumeAsync(First.Id, 0.5f);
+        await test.Until(() => test.Channel.VolumePercent == 50);
+        await test.AddAsync(Second);
+        Assert.Equal(new AudioVolume(0.5f, false), await test.Engine.GetSessionVolumeAsync(First.Id));
+        Assert.Equal(new AudioVolume(target, false), await test.Engine.GetSessionVolumeAsync(Second.Id));
+
+        await test.AdvanceAsync(1000);
+        await using var restarted = await MixerTest.StartAsync(test.Store.Load(), First);
+        await restarted.Until(() => Math.Abs(restarted.Channel.VolumeDb + 10) < 0.00001);
+        Assert.Equal(new AudioVolume(target, false), await restarted.Engine.GetSessionVolumeAsync(First.Id));
+        restarted.Ui.Post(() => restarted.Channel.BaseDb = null);
+        Assert.Equal(new AudioVolume(target, false), await restarted.Engine.GetSessionVolumeAsync(First.Id));
+        await restarted.AddAsync(Second);
+        Assert.Equal(new AudioVolume(0.125f, false), await restarted.Engine.GetSessionVolumeAsync(Second.Id));
+    }
+
+    [Fact]
+    public async Task ModeChangesAdoptCurrentVolumeAndStopControlImmediately()
+    {
+        var settings = Settings(new(MinVolume: 0.2, MaxVolume: 0.8), ["player"], ChannelMode.Default);
+        await using var test = await MixerTest.StartAsync(settings, First);
+        await test.Until(() => test.Channel.VolumePercent == 12.5);
+        test.Ui.Post(() =>
+        {
+            test.Channel.Mode = ChannelMode.Custom;
+            Assert.True(test.Channel.IsCustom);
+            Assert.Equal(12.5, test.Channel.VolumePercent);
+            test.Channel.BaseDb = -10;
+        });
+        Assert.Equal(0.125f, (await test.Engine.GetSessionVolumeAsync(First.Id))!.Value.Volume);
+
+        test.Ui.Post(() => test.Channel.VolumeDb = -6.020599913279624);
+        Assert.Equal(0.5f, (await test.Engine.GetSessionVolumeAsync(First.Id))!.Value.Volume);
+        test.Ui.Post(() =>
+        {
+            test.Channel.Mode = ChannelMode.Default;
+            test.Channel.VolumeDb = 0;
+        });
+        Assert.False(test.Channel.IsCustom);
+        Assert.Equal(0.5f, (await test.Engine.GetSessionVolumeAsync(First.Id))!.Value.Volume);
+        await test.Engine.SetSessionVolumeAsync(First.Id, 0.75f);
+        await test.Until(() => test.Channel.VolumePercent == 75);
+    }
+
+    [Fact]
+    public async Task SessionDecibelInputClampsToCurveAndMinus96MeansSilence()
+    {
+        await using var test = await MixerTest.StartAsync(Settings(new(MinVolume: 0.25, MaxVolume: 0.75), ["player"]));
+        await test.AddAsync(First);
+        test.Ui.Post(() => test.Channel.VolumeDb = 5);
+        Assert.Equal(0.75f, (await test.Engine.GetSessionVolumeAsync(First.Id))!.Value.Volume);
+        test.Ui.Post(() => test.Channel.VolumeDb = -50);
+        Assert.Equal(0.25f, (await test.Engine.GetSessionVolumeAsync(First.Id))!.Value.Volume);
+        test.Ui.Post(() => test.Channel.VolumeDb = -96);
+        Assert.Equal(0, (await test.Engine.GetSessionVolumeAsync(First.Id))!.Value.Volume);
+        Assert.Equal(-96, test.Ui.Read(() => test.Channel.VolumeDb));
+    }
+
+    [Fact]
+    public async Task MicUsesSelectedCaptureEndpointAndRestoresMode()
+    {
+        await using var test = await MixerTest.StartAsync(Settings(mode: ChannelMode.Default));
+        var mic = test.Mixer.Mic;
+        await test.Until(() => mic.VolumePercent == 62.5 && mic.Mute);
+        Assert.Equal([ChannelMode.Default, ChannelMode.Custom], test.Mixer.ChannelModes);
+        test.Ui.Post(() =>
+        {
+            test.Channel.Mode = ChannelMode.Custom;
+            test.Mixer.Master.Mode = ChannelMode.Custom;
+            mic.Mode = ChannelMode.Custom;
+            mic.Solo = true;
+            mic.VolumePercent = 25;
+            mic.Mute = false;
+        });
+        Assert.False(mic.Solo);
+        Assert.False(mic.IsSoloMuted);
+        Assert.Equal(new AudioVolume(0.25f, false), await test.Engine.GetEndpointVolumeAsync(Mic.Id));
+        Assert.Equal(new AudioVolume(0.75f, false), await test.Engine.GetEndpointVolumeAsync(UsbMic.Id));
+        test.Ui.Post(() => test.Mixer.SelectedInputDevice = UsbMic);
+        await test.Until(() => mic.VolumePercent == 75);
+        Assert.Equal(Mic.Id, Assert.Single(await test.Engine.GetDevicesAsync(), device => device.Flow == AudioFlow.Capture && device.IsDefault).Id);
+        await test.AdvanceAsync(1000);
+        await using var restarted = await MixerTest.StartAsync(test.Store.Load());
+        Assert.True(restarted.Channel.IsCustom);
+        Assert.True(restarted.Mixer.Master.IsCustom);
+        Assert.True(restarted.Mixer.Mic.IsCustom);
+    }
+
+    [Fact]
+    public async Task DefaultEndpointBaseDbAppliesOnStartupAndReconnect()
+    {
+        var settings = Settings() with { InputDeviceId = UsbMic.Id };
+        settings = settings with { Mic = settings.Mic with { BaseDb = -10 } };
+        await using var test = await MixerTest.StartAsync(settings);
+        var mic = test.Mixer.Mic;
+        await test.Until(() => Math.Abs(mic.VolumeDb + 10) < 0.00001);
+
+        await test.Engine.SetEndpointVolumeAsync(UsbMic.Id, 0.5f);
+        await test.Until(() => mic.VolumePercent == 50);
+        await test.Engine.SimulateDefaultChangeAsync(AudioFlow.Capture, AudioRole.Communications, UsbMic.Id);
+        await test.Until(() => test.Mixer.SelectedInputDevice?.DefaultRoles == AudioRole.Communications);
+        Assert.Equal(0.5f, (await test.Engine.GetEndpointVolumeAsync(UsbMic.Id))!.Value.Volume);
+
+        await test.Engine.SetDeviceStateAsync(UsbMic.Id, AudioDeviceState.Unplugged);
+        await test.Until(() => test.Mixer.SelectedInputDevice?.Id == Mic.Id);
+        await test.Engine.SetDeviceStateAsync(UsbMic.Id, AudioDeviceState.Active);
+        await test.Until(() => test.Mixer.SelectedInputDevice?.Id == UsbMic.Id && Math.Abs(mic.VolumeDb + 10) < 0.00001);
+        Assert.NotEqual(0.5f, (await test.Engine.GetEndpointVolumeAsync(UsbMic.Id))!.Value.Volume);
+    }
+
+    [Fact]
+    public async Task ZeroDbIsARealBaseLevelOnEndpointsWhoseRangeStartsAtZero()
+    {
+        EndpointDbRange range = new(0, 16, 0.00390625f);
+        await using var test = await MixerTest.StartAsync(dbRange: range);
+        await test.Until(() => test.Mixer.Master.MaxDb == 16 && test.Mixer.Master.VolumeDb > 0);
+        Assert.Null(test.Mixer.Master.BaseDb);
+
+        test.Ui.Post(() => test.Mixer.Master.BaseDb = 0);
+
+        Assert.Equal(0, (await test.Engine.GetEndpointVolumeStateAsync(Speakers.Id))!.Value.Decibels);
+        Assert.Equal(0, test.Ui.Read(() => test.Mixer.Master.BaseDb));
+        test.Ui.Post(() => test.Mixer.Master.BaseDb = null);
+        await test.Engine.SetEndpointVolumeDbAsync(Speakers.Id, 12);
+        await test.Until(() => test.Mixer.Master.VolumeDb == 12);
+        Assert.Equal(12, (await test.Engine.GetEndpointVolumeStateAsync(Speakers.Id))!.Value.Decibels);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EndpointDbControlsUseTheSelectedDevicesNativeRange(bool capture)
+    {
+        EndpointDbRange range = new(0, 16, 0.00390625f);
+        await using var test = await MixerTest.StartAsync(dbRange: range);
+        var channel = capture ? test.Mixer.Mic : test.Mixer.Master;
+        var device = capture ? Mic : Speakers;
+        await test.Until(() => channel.MaxDb == 16);
+        Assert.Equal(0, channel.MinDb);
+        Assert.Equal(range, (await test.Engine.GetEndpointVolumeStateAsync(device.Id))!.Value.Range);
+
+        double initialDb = capture ? 10 : 8;
+        test.Ui.Post(() =>
+        {
+            channel.VolumeDb = 6;
+            channel.Mode = ChannelMode.Custom;
+            Assert.Equal(initialDb, channel.VolumeDb);
+        });
+        Assert.Equal(initialDb, (await test.Engine.GetEndpointVolumeStateAsync(device.Id))!.Value.Decibels);
+
+        test.Ui.Post(() => channel.VolumeDb = 6.001);
+        Assert.Equal(6, (await test.Engine.GetEndpointVolumeStateAsync(device.Id))!.Value.Decibels);
+        test.Ui.Post(() => channel.VolumeDb = 18);
+        Assert.Equal(16, (await test.Engine.GetEndpointVolumeStateAsync(device.Id))!.Value.Decibels);
+
+        test.Ui.Post(() =>
+        {
+            channel.Mode = ChannelMode.Default;
+            channel.BaseDb = -1;
+            Assert.Null(channel.BaseDb);
+            Assert.Equal(16, channel.VolumeDb);
+        });
+        Assert.Equal(16, (await test.Engine.GetEndpointVolumeStateAsync(device.Id))!.Value.Decibels);
+        test.Ui.Post(() =>
+        {
+            channel.BaseDb = 6.001;
+            test.Channel.BaseDb = 6;
+            Assert.Equal(6, channel.BaseDb);
+            Assert.Null(test.Channel.BaseDb);
+        });
+        Assert.Equal(6, (await test.Engine.GetEndpointVolumeStateAsync(device.Id))!.Value.Decibels);
+        await test.Engine.SetEndpointVolumeDbAsync(device.Id, 12);
+        await test.Until(() => channel.VolumeDb == 12);
+        Assert.Equal(6, channel.BaseDb);
+
+        await test.AdvanceAsync(1000);
+        await using var restarted = await MixerTest.StartAsync(test.Store.Load(), dbRange: range);
+        var restartedChannel = capture ? restarted.Mixer.Mic : restarted.Mixer.Master;
+        await restarted.Until(() => restartedChannel.VolumeDb == 6);
+    }
+
     [Theory]
     [InlineData(FaderCurveKind.Linear, 0.5)]
     [InlineData(FaderCurveKind.Logarithmic, 0.03065343)]
@@ -317,7 +556,7 @@ public sealed class MixerViewModelTests
     public async Task MovingAnAssignmentGivesOnlyTheNewChannelControl()
     {
         var settings = Settings(processes: ["player"]);
-        settings = settings with { Channels = [settings.Channels[0], new("Other", true, new(), [])] };
+        settings = settings with { Channels = [settings.Channels[0], new("Other", true, new(), []) { Mode = ChannelMode.Custom }] };
         await using var test = await MixerTest.StartAsync(settings);
         await test.AddAsync(First);
         test.Ui.Post(() =>
@@ -340,6 +579,7 @@ public sealed class MixerViewModelTests
         await test.Until(() => master.VolumePercent == 50);
         test.Ui.Post(() =>
         {
+            master.Mode = ChannelMode.Custom;
             master.VolumePercent = 25;
             master.Mute = true;
         });
@@ -502,13 +742,17 @@ public sealed class MixerViewModelTests
     private static AudioSession Session(string id) =>
         new(new(Speakers.Id, id), 42, "player", "Media player", null, AudioSessionState.Active, false);
 
-    private static StudioSettings Settings(FaderCurveOptions? curve = null, IReadOnlyList<string>? processes = null) =>
-        new(StudioSettings.CurrentVersion, [new("Original", false, curve ?? new(), processes ?? [])], null, null, 10);
+    private static StudioSettings Settings(FaderCurveOptions? curve = null, IReadOnlyList<string>? processes = null,
+        ChannelMode mode = ChannelMode.Custom) =>
+        new(StudioSettings.CurrentVersion, [new("Original", false, curve ?? new(), processes ?? []) { Mode = mode }], null, null, 10);
 
     private static StudioSettings SoloSettings(double? otherVolume = null)
     {
         var settings = Settings(processes: ["player"]);
-        return settings with { Channels = [settings.Channels[0], new("Other", false, new(), ["other"], otherVolume)] };
+        return settings with
+        {
+            Channels = [settings.Channels[0], new("Other", false, new(), ["other"], otherVolume) { Mode = ChannelMode.Custom }]
+        };
     }
 
     private sealed class MixerTest : IAsyncDisposable
@@ -532,15 +776,18 @@ public sealed class MixerViewModelTests
             Mixer = new MixerViewModel(Engine, Store, Store.Load(), Ui, logs.CreateLogger(nameof(MixerViewModel)), clock);
         }
 
-        internal static async Task<MixerTest> StartAsync(StudioSettings? settings = null)
+        internal static async Task<MixerTest> StartAsync(StudioSettings? settings = null, AudioSession? startupSession = null,
+            EndpointDbRange? dbRange = null)
         {
             var test = new MixerTest(settings ?? Settings());
             try
             {
-                await test.Engine.AddDeviceAsync(Speakers, new(0.5f, false));
+                await test.Engine.AddDeviceAsync(Speakers, new(0.5f, false), dbRange);
                 await test.Engine.AddDeviceAsync(Headphones, new(0.75f, false));
-                await test.Engine.AddDeviceAsync(Mic);
-                await test.Engine.AddDeviceAsync(UsbMic);
+                await test.Engine.AddDeviceAsync(Mic, new(0.625f, true), dbRange);
+                await test.Engine.AddDeviceAsync(UsbMic, new(0.75f, false));
+                if (startupSession is not null)
+                    await test.Engine.AddSessionAsync(startupSession, new(0.125f, false));
                 await test.Ui.Read(test.Mixer.InitializeAsync);
                 await test.Until(() => test.Mixer.OutputDevices.Count == 2 && test.Mixer.InputDevices.Count == 2 &&
                     test.Mixer.SelectedInputDevice is not null);

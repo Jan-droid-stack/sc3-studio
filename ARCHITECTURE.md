@@ -25,6 +25,10 @@ Status: planned. Filled in as the solution skeleton (P1-1) lands.
 
 The Windows backend owns Core Audio objects and callback registrations on one background MTA worker. Both backends raise device, volume, session, peak, and fault events on their engine worker. UI subscribers dispatch to the UI thread and can queue asynchronous engine calls from handlers. Volume events cover both local writes and external changes. Reads and writes for unavailable targets return null or false. Native failures also raise `Faulted`.
 
+`BaseDb` is nullable: null means no base level, and 0 dB is a real level. Settings version 4 stores it; older files with 0 load as null.
+
+Endpoint volume snapshots include the native dB level, minimum, maximum, and increment alongside scalar volume and mute. Master and Mic clamp live dB edits to the endpoint range, reject out-of-range BaseDb edits, and snap accepted dB values to the endpoint increment.
+
 The first peak subscriber starts a shared timer at about 30 Hz by default. It samples active endpoints and watched sessions. The last unsubscribe stops sampling. Await `DisposeAsync()` to stop the worker and release audio resources.
 
 ## Curves, settings and logging

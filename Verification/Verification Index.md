@@ -12,6 +12,8 @@ One note per finished task: what was built, how it was checked, and what was not
 | P2-3 | [Mixer view models](P2-3%20Mixer%20View%20Models.md) | `1f76999` | Mixer logic; start-up volume bug fixed; 56 tests pass |
 | P2-5a | [Solo and dB](P2-5a%20Solo%20and%20dB.md) | `3d3e5a5` | Solo and dB values; 68 tests pass |
 | P2-5 | [Mixer redesign](P2-5%20Mixer%20Redesign.md) | `a3a21de` | Graphite control surface, 4 themes, 9 screenshots with fake audio; 68 tests pass; no real audio |
+| P1-4a | [Pad clips](P1-4a%20Pad%20Clips.md) | `PENDINGA` | Tool saves WAV clips for pad segments only; not run on real pads |
+| P2-5b/c | [Slider modes](P2-5b%20and%20P2-5c%20Slider%20Modes.md) | `PENDINGB` | Default or Custom per slider, Mic, nullable base level; 88 tests pass |
 | P2-4 | [Mixer window](P2-4%20Mixer%20Window.md) | `ea2f322` | Window and 4 themes; screenshots with fake audio; 58 tests pass; no real audio |
 
 Task P1-0 (project start, `43394d9`) created the docs and work queue; it has no code to verify.

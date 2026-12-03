@@ -10,9 +10,13 @@ public sealed class FakeAudioEngine(TimeSpan? meterInterval = null, TimeProvider
         InvokeAsync<IReadOnlyList<AudioDevice>>(() =>
             endpoints.Values.Select(endpoint => endpoint.Info).Where(device => device.State == AudioDeviceState.Active).ToArray());
 
-    public Task AddDeviceAsync(AudioDevice device, AudioVolume initialVolume = default) => InvokeAsync(() =>
+    public Task AddDeviceAsync(AudioDevice device, AudioVolume initialVolume = default, EndpointDbRange? dbRange = null) => InvokeAsync(() =>
     {
-        endpoints.Add(device.Id, new Endpoint(device, initialVolume with { Volume = AudioVolume.Clamp(initialVolume.Volume) }));
+        if (dbRange is { } range && (!float.IsFinite(range.MinDb) || !float.IsFinite(range.MaxDb) ||
+            range.MaxDb <= range.MinDb || !float.IsFinite(range.IncrementDb) || range.IncrementDb < 0))
+            throw new ArgumentOutOfRangeException(nameof(dbRange));
+        endpoints.Add(device.Id, new Endpoint(device,
+            initialVolume with { Volume = AudioVolume.Clamp(initialVolume.Volume) }, dbRange));
         RaiseDevice(new(AudioDeviceChangeKind.Added, device.Id, device.State, device.Flow));
         return true;
     });
@@ -67,11 +71,20 @@ public sealed class FakeAudioEngine(TimeSpan? meterInterval = null, TimeProvider
     public override Task<AudioVolume?> GetEndpointVolumeAsync(string endpointId) =>
         InvokeAsync(() => ActiveEndpoint(endpointId)?.Volume);
 
+    public override Task<EndpointVolumeState?> GetEndpointVolumeStateAsync(string endpointId) =>
+        InvokeAsync<EndpointVolumeState?>(() => ActiveEndpoint(endpointId) is { } endpoint
+            ? new(endpoint.Volume, endpoint.Decibels, endpoint.Range) : null);
+
     public override Task<bool> SetEndpointVolumeAsync(string endpointId, float volume) =>
-        ChangeEndpointVolume(endpointId, current => current with { Volume = AudioVolume.Clamp(volume) });
+        ChangeEndpointVolume(endpointId, endpoint => endpoint.Volume with { Volume = AudioVolume.Clamp(volume) });
+
+    public override Task<bool> SetEndpointVolumeDbAsync(string endpointId, float decibels) =>
+        float.IsFinite(decibels)
+            ? ChangeEndpointVolume(endpointId, endpoint => endpoint.Volume with { Volume = endpoint.ToScalar(decibels) })
+            : Task.FromResult(false);
 
     public override Task<bool> SetEndpointMuteAsync(string endpointId, bool muted) =>
-        ChangeEndpointVolume(endpointId, current => current with { Muted = muted });
+        ChangeEndpointVolume(endpointId, endpoint => endpoint.Volume with { Muted = muted });
 
     public override Task<IReadOnlyList<AudioSessionGroup>> GetSessionGroupsAsync(string endpointId) =>
         InvokeAsync(() => AudioSessionGroup.From(sessions.Values.Select(session => session.Info)
@@ -138,11 +151,11 @@ public sealed class FakeAudioEngine(TimeSpan? meterInterval = null, TimeProvider
         }
     }
 
-    private Task<bool> ChangeEndpointVolume(string id, Func<AudioVolume, AudioVolume> change) => InvokeAsync(() =>
+    private Task<bool> ChangeEndpointVolume(string id, Func<Endpoint, AudioVolume> change) => InvokeAsync(() =>
     {
         if (ActiveEndpoint(id) is not { } endpoint)
             return false;
-        var volume = change(endpoint.Volume);
+        var volume = change(endpoint);
         if (endpoint.Volume != volume)
         {
             endpoint.Volume = volume;
@@ -179,11 +192,25 @@ public sealed class FakeAudioEngine(TimeSpan? meterInterval = null, TimeProvider
         return true;
     }
 
-    private sealed class Endpoint(AudioDevice info, AudioVolume volume)
+    private sealed class Endpoint(AudioDevice info, AudioVolume volume, EndpointDbRange? dbRange)
     {
         internal AudioDevice Info { get; set; } = info;
         internal AudioVolume Volume { get; set; } = volume;
         internal float Level { get; set; }
+        internal EndpointDbRange Range { get; } = dbRange ?? new(-96, 0, 0);
+
+        // Keep the original amplitude mapping for default fake devices.
+        internal float Decibels => Range.Snap(dbRange is not null
+            ? Range.MinDb + (double)Volume.Volume * (Range.MaxDb - (double)Range.MinDb)
+            : 20 * Math.Log10(Volume.Volume));
+
+        internal float ToScalar(float decibels)
+        {
+            float snapped = Range.Snap(decibels);
+            if (dbRange is not null)
+                return (float)((snapped - (double)Range.MinDb) / (Range.MaxDb - (double)Range.MinDb));
+            return snapped == Range.MinDb ? 0 : (float)Math.Pow(10, snapped / 20d);
+        }
     }
 
     private sealed class Session(AudioSession info, AudioVolume volume)

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.ComponentModel;
 using System.Windows.Input;
+using SC3Studio.Audio;
 using SC3Studio.Core;
 
 namespace SC3Studio.App.ViewModels;
@@ -16,8 +17,15 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
 
     private readonly FaderCurve curve;
     private readonly FaderCurveOptions curveOptions;
+    private readonly bool endpoint;
     private readonly Action? soloChanged;
+    private readonly Action<ChannelViewModel> modeChanged;
+    private readonly Action<ChannelViewModel> baseDbChanged;
     private string name;
+    private ChannelMode mode;
+    private double? baseDb;
+    private EndpointDbRange? endpointRange;
+    private double endpointDb;
     private bool mute;
     private bool solo;
     private bool isSoloMuted;
@@ -32,16 +40,23 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
     private TimeSpan holdUntil;
 
     internal ChannelViewModel(ChannelSettings settings, Action<ChannelViewModel, float?, bool?> writeAudio,
-        Action settingsChanged, Action? soloChanged = null)
+        Action settingsChanged, Action<ChannelViewModel> modeChanged, Action<ChannelViewModel> baseDbChanged,
+        Action? soloChanged = null, Action<ChannelViewModel, float>? writeEndpointDb = null)
     {
         name = settings.Name;
-        mute = settings.Mute;
+        mode = settings.Mode;
+        baseDb = settings.BaseDb;
+        endpoint = writeEndpointDb is not null;
+        WriteEndpointDb = writeEndpointDb;
+        this.modeChanged = modeChanged;
+        this.baseDbChanged = baseDbChanged;
+        mute = IsCustom && !endpoint && settings.Mute;
         assignedProcessNames = settings.ProcessNames;
         curveOptions = settings.Curve;
         curve = new(curveOptions);
         faderPosition = 1;
         volume = curve.ToVolume(faderPosition);
-        if (settings.Volume is { } saved)
+        if (IsCustom && !endpoint && settings.Volume is { } saved)
         {
             volume = curve.AdjustVolume(saved, 0);
             faderPosition = curve.ToPosition(volume);
@@ -58,6 +73,7 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
     internal bool HasVolume { get; private set; }
 
     private Action<ChannelViewModel, float?, bool?> WriteAudio { get; }
+    private Action<ChannelViewModel, float>? WriteEndpointDb { get; }
     private Action SettingsChanged { get; }
 
     public string Name
@@ -70,12 +86,64 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
         }
     }
 
+    public ChannelMode Mode
+    {
+        get => mode;
+        set
+        {
+            if (!Enum.IsDefined(value) || !Set(ref mode, value))
+                return;
+            if (!IsCustom)
+            {
+                Set(ref solo, false, nameof(Solo));
+                UpdateSoloMute(false);
+                UpdatePercentError(false);
+            }
+            Notify(nameof(IsCustom));
+            modeChanged(this);
+            SettingsChanged();
+        }
+    }
+
+    public bool IsCustom => Mode == ChannelMode.Custom;
+
+    // Null means no base level (factory behaviour); any number in range, including 0, is a real level.
+    public double? BaseDb
+    {
+        get => baseDb;
+        set
+        {
+            if (value is { } db && ((endpoint && endpointRange is null) || !double.IsFinite(db) || db < MinDb || db > MaxDb))
+            {
+                Notify();
+                return;
+            }
+            double? snapped = value is { } level && endpointRange is { } range ? range.Snap(level) : value;
+            bool changed = Set(ref baseDb, snapped);
+            if (!changed && snapped != value)
+                Notify();
+            if (changed || (snapped is { } applied && endpointRange is not null && endpointDb != applied))
+                baseDbChanged(this);
+            if (changed)
+                SettingsChanged();
+        }
+    }
+
+    public double MinDb => endpointRange?.MinDb ?? -96;
+    public double MaxDb => endpointRange?.MaxDb ?? 0;
+
+    // Default mode follows Windows. Edits to the live controls never change the mode.
     public bool Mute
     {
         get => mute;
         set
         {
-            if (Set(ref mute, value))
+            if (!IsCustom)
+            {
+                if (mute != value)
+                    Notify();
+            }
+            else if (Set(ref mute, value))
             {
                 WriteAudio(this, null, value);
                 SettingsChanged();
@@ -88,18 +156,24 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
         get => solo;
         set
         {
-            if (soloChanged is not null && Set(ref solo, value))
+            if (IsCustom && soloChanged is not null && Set(ref solo, value))
                 soloChanged();
         }
     }
 
-    public bool IsSoloMuted => isSoloMuted;
+    public bool IsSoloMuted => IsCustom && isSoloMuted;
 
     public double FaderPosition
     {
         get => faderPosition;
         set
         {
+            if (!IsCustom)
+            {
+                if (value != faderPosition)
+                    Notify();
+                return;
+            }
             if (!double.IsFinite(value))
                 return;
             double position = Math.Clamp(value, 0, 1);
@@ -112,9 +186,14 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
         get => volume * 100;
         set
         {
+            if (!IsCustom)
+            {
+                if (value != VolumePercent)
+                    Notify();
+                return;
+            }
             bool invalid = value is not (>= 0 and <= 100);
-            if (Set(ref hasErrors, invalid, nameof(HasErrors)))
-                ErrorsChanged?.Invoke(this, PercentErrorsChanged);
+            UpdatePercentError(invalid);
             if (!invalid)
                 SetVolume(curve.AdjustVolume(value / 100, 0));
         }
@@ -122,7 +201,36 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
 
     public ICommand FineUpCommand { get; }
     public ICommand FineDownCommand { get; }
-    public double VolumeDb => ToDecibels(volume);
+    public double VolumeDb
+    {
+        get => endpoint ? endpointDb : ToDecibels(volume);
+        set
+        {
+            if (!IsCustom || !double.IsFinite(value))
+            {
+                if (value != VolumeDb)
+                    Notify();
+                return;
+            }
+            if (endpoint)
+            {
+                if (endpointRange is not { } range)
+                {
+                    Notify();
+                    return;
+                }
+                float snapped = range.Snap(value);
+                if (Set(ref endpointDb, (double)snapped))
+                    WriteEndpointDb!(this, snapped);
+                else if (value != snapped)
+                    Notify();
+            }
+            else if (value <= -96)
+                SetVolume(0);
+            else
+                SetVolume(curve.AdjustVolume(FromDecibels(Math.Min(value, MaxDb)), 0));
+        }
+    }
     public float MeterLevel => meterLevel;
     public double PeakDb => ToDecibels(meterLevel);
     public float PeakHold => peakHold;
@@ -138,13 +246,23 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
 
     internal void UpdateSoloMute(bool value) => Set(ref isSoloMuted, value, nameof(IsSoloMuted));
 
-    internal ChannelSettings CaptureSettings() => new(Name, Mute, curveOptions, AssignedProcessNames, HasVolume ? volume : null);
+    internal ChannelSettings CaptureSettings() => new(Name, Mute, curveOptions, AssignedProcessNames, HasVolume ? volume : null)
+    {
+        Mode = Mode,
+        BaseDb = BaseDb
+    };
+
+    private void UpdatePercentError(bool invalid)
+    {
+        if (Set(ref hasErrors, invalid, nameof(HasErrors)))
+            ErrorsChanged?.Invoke(this, PercentErrorsChanged);
+    }
 
     private void SetVolume(double value) => SetLocalVolume(value, curve.ToPosition(value));
 
     private void SetLocalVolume(double value, double position)
     {
-        if (UpdateVolume(value, position))
+        if (IsCustom && UpdateVolume(value, position))
             WriteAudio(this, (float)value, null);
     }
 
@@ -157,8 +275,11 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
         if (volumeChanged)
         {
             Notify(nameof(VolumePercent));
-            Notify(nameof(VolumeDb));
-            SettingsChanged();
+            if (!endpoint)
+            {
+                Notify(nameof(VolumeDb));
+                SettingsChanged();
+            }
         }
         return volumeChanged;
     }
@@ -167,8 +288,23 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
     {
         if (level is { } value)
             UpdateVolume(value, curve.ToPosition(value));
-        if (muted is { } currentMute && Set(ref mute, currentMute, nameof(Mute)))
+        if (muted is { } currentMute && Set(ref mute, currentMute, nameof(Mute)) && !endpoint)
             SettingsChanged();
+    }
+
+    internal void UpdateEndpointRange(EndpointDbRange? range)
+    {
+        if (endpointRange == range)
+            return;
+        endpointRange = range;
+        Notify(nameof(MinDb));
+        Notify(nameof(MaxDb));
+    }
+
+    internal void ObserveEndpointVolume(AudioVolume volume, float decibels)
+    {
+        Set(ref endpointDb, (double)decibels, nameof(VolumeDb));
+        ObserveVolume(volume.Volume, volume.Muted);
     }
 
     internal void AccumulateMeter(float level) => sample = Math.Max(sample, level);
@@ -213,4 +349,5 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
     }
 
     private static double ToDecibels(double scalar) => scalar > 0 ? 20 * Math.Log10(scalar) : -96;
+    internal static double FromDecibels(double db) => db <= -96 ? 0 : Math.Pow(10, db / 20);
 }

@@ -84,6 +84,48 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void VersionThreeZeroBaseLoadsAsNoneButVersionFourZeroIsARealLevel()
+    {
+        const string channel = "\"mode\":0,\"baseDb\":0";
+        string body = "\"channels\":[{\"name\":\"Game\",\"mute\":false,\"curve\":{},\"processNames\":[],{C}}],\"master\":{\"name\":\"Master\",\"mute\":false,\"curve\":{},\"processNames\":[],{C}},\"meterRateHz\":30"
+            .Replace("{C}", channel);
+        var store = new SettingsStore(NullLogger.Instance, SettingsPath);
+
+        File.WriteAllText(SettingsPath, "{\"version\":3," + body + "}");
+        var old = store.Load();
+        Assert.Null(old.Channels[0].BaseDb);
+        Assert.Null(old.Master.BaseDb);
+
+        File.WriteAllText(SettingsPath, "{\"version\":4," + body + "}");
+        var current = store.Load();
+        Assert.Equal(0, current.Channels[0].BaseDb);
+        Assert.Equal(0, current.Master.BaseDb);
+        store.Save(current);
+        Assert.Equal(0, store.Load().Master.BaseDb);
+    }
+
+    [Fact]
+    public void VersionTwoFileDefaultsEveryChannelModeAndBaseDb()
+    {
+        File.WriteAllText(SettingsPath, """
+            {"version":2,"channels":[
+              {"name":"Game","mute":true,"curve":{},"processNames":["game"],"volume":0.4},
+              {"name":"Chat","mute":false,"curve":{},"processNames":[]}
+            ],"meterRateHz":30}
+            """);
+        var store = new SettingsStore(NullLogger.Instance, SettingsPath);
+
+        var loaded = store.Load();
+        Assert.Equal(StudioSettings.CurrentVersion, loaded.Version);
+        Assert.All(loaded.Channels.Append(loaded.Master).Append(loaded.Mic), channel =>
+        {
+            Assert.Equal(ChannelMode.Default, channel.Mode);
+            Assert.Null(channel.BaseDb);
+        });
+        Assert.Equal(0.4, loaded.Channels[0].Volume);
+    }
+
+    [Fact]
     public void FutureVersionIsPreservedAndLogged()
     {
         using var provider = new JsonFileLoggerProvider(directory.FullName);

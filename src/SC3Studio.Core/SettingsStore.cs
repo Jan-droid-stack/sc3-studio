@@ -116,6 +116,8 @@ public sealed class SettingsStore
         var settings = document.RootElement.Deserialize<StudioSettings>(JsonOptions)
             ?? throw new JsonException("Settings must contain an object.");
         settings.Validate();
+        if (ReadVersion(document) < 4)
+            settings = settings.WithoutLegacyZeroBase();
         // Older files are upgraded in memory and rewritten as the current version on the next save.
         return settings with { Version = StudioSettings.CurrentVersion };
     }

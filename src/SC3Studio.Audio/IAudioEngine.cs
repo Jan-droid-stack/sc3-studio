@@ -10,7 +10,9 @@ public interface IEndpointVolume
 {
     // Reading or writing an endpoint starts watching it, including after reconnect.
     Task<AudioVolume?> GetEndpointVolumeAsync(string endpointId);
+    Task<EndpointVolumeState?> GetEndpointVolumeStateAsync(string endpointId);
     Task<bool> SetEndpointVolumeAsync(string endpointId, float volume);
+    Task<bool> SetEndpointVolumeDbAsync(string endpointId, float decibels);
     Task<bool> SetEndpointMuteAsync(string endpointId, bool muted);
     event EventHandler<EndpointVolumeChange>? EndpointVolumeChanged;
 }
@@ -71,6 +73,19 @@ public readonly record struct AudioVolume(float Volume, bool Muted)
 }
 
 public sealed record EndpointVolumeChange(string EndpointId, AudioVolume Volume);
+
+public readonly record struct EndpointDbRange(float MinDb, float MaxDb, float IncrementDb)
+{
+    public float Snap(double decibels)
+    {
+        double clamped = Math.Clamp(decibels, MinDb, MaxDb);
+        if (IncrementDb > 0 && clamped > MinDb && clamped < MaxDb)
+            clamped = MinDb + Math.Round((clamped - MinDb) / IncrementDb) * IncrementDb;
+        return (float)Math.Clamp(clamped, MinDb, MaxDb);
+    }
+}
+
+public readonly record struct EndpointVolumeState(AudioVolume Volume, float Decibels, EndpointDbRange Range);
 
 public readonly record struct AudioSessionId(string EndpointId, string InstanceId);
 public enum AudioSessionState { Inactive, Active, Expired }

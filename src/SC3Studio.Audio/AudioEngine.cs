@@ -60,7 +60,9 @@ public abstract class AudioEngine : IAudioEngine
 
     public abstract Task<IReadOnlyList<AudioDevice>> GetDevicesAsync();
     public abstract Task<AudioVolume?> GetEndpointVolumeAsync(string endpointId);
+    public abstract Task<EndpointVolumeState?> GetEndpointVolumeStateAsync(string endpointId);
     public abstract Task<bool> SetEndpointVolumeAsync(string endpointId, float volume);
+    public abstract Task<bool> SetEndpointVolumeDbAsync(string endpointId, float decibels);
     public abstract Task<bool> SetEndpointMuteAsync(string endpointId, bool muted);
     public abstract Task<IReadOnlyList<AudioSessionGroup>> GetSessionGroupsAsync(string endpointId);
     public abstract Task<AudioVolume?> GetSessionVolumeAsync(AudioSessionId session);

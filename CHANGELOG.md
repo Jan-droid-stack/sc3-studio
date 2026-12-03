@@ -10,3 +10,5 @@
 - The chosen theme is remembered between app starts.
 - Mixer window: four channel strips and a master with on-screen faders, meters, device pickers and app assignment, in four calm themes (Dark, Light, Graphite, Paper). Checked with fake audio only.
 - Mixer redesign: the window now looks like a piece of graphite audio hardware, with carved fader tracks, tactile fader caps, dB marks, segmented meters and mute and solo keys with LEDs. Checked with fake audio only.
+- Diagnostic tool: `--pad-clips` saves short WAV clips of pad presses for analysis.
+- Every slider can stay on the factory behaviour or take custom control; Mic channel and real Windows dB ranges of the SC3 (0 to +16 dB).

@@ -36,6 +36,7 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
     private string? preferredInputId;
     private string theme;
     private VolumeTarget masterVolume = new();
+    private VolumeTarget micVolume = new();
     private IReadOnlyList<AudioPeak>? pendingPeaks;
     private TimeSpan? saveDue;
     private int deviceRevision;
@@ -65,12 +66,14 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
         var channels = new List<ChannelViewModel>(settings.Channels.Count);
         foreach (var channelSettings in settings.Channels)
         {
-            var channel = new ChannelViewModel(channelSettings, WriteChannel, SettingsChanged, UpdateSolo);
+            var channel = new ChannelViewModel(channelSettings, WriteChannel, SettingsChanged, ChannelModeChanged,
+                ApplyBaseDb, UpdateSolo);
             channel.UpdateAssignments(channelSettings.ProcessNames.Where(name => assignments.TryAdd(name, channel)).ToArray());
             channels.Add(channel);
         }
         Channels = channels.AsReadOnly();
-        Master = new(new("Master", false, new(), []), WriteChannel, () => { });
+        Master = new(settings.Master, WriteChannel, SettingsChanged, ChannelModeChanged, ApplyBaseDb, writeEndpointDb: WriteEndpointDb);
+        Mic = new(settings.Mic, WriteChannel, SettingsChanged, ChannelModeChanged, ApplyBaseDb, writeEndpointDb: WriteEndpointDb);
         AssignAppCommand = new RelayCommand(parameter =>
         {
             var assignment = (AppAssignment)parameter!;
@@ -92,6 +95,8 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<ChannelViewModel> Channels { get; }
     public ChannelViewModel Master { get; }
+    public ChannelViewModel Mic { get; }
+    public IReadOnlyList<ChannelMode> ChannelModes { get; } = Array.AsReadOnly(Enum.GetValues<ChannelMode>());
     public IReadOnlyList<AudioDevice> OutputDevices => outputDevices;
     public IReadOnlyList<AudioDevice> InputDevices => inputDevices;
     public IReadOnlyList<RunningApp> RunningApps => runningApps;
@@ -133,7 +138,7 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
                 preferredInputId != device.Id)
             {
                 preferredInputId = device.Id;
-                Set(ref selectedInputDevice, device);
+                SelectEndpoint(Mic, ref micVolume, ref selectedInputDevice, device, nameof(SelectedInputDevice));
                 SettingsChanged();
             }
         }
@@ -144,6 +149,15 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
     private void OnDevicesChanged(object? sender, AudioDeviceChange change) => Post(() =>
     {
         logger.LogDebug("Audio device {EndpointId} changed ({Kind}, {State}).", change.EndpointId, change.Kind, change.State);
+        // A reconnect can arrive before the list refresh has observed the removal.
+        if (change.EndpointId is { } id && (change.Kind == AudioDeviceChangeKind.Removed ||
+            change.Kind == AudioDeviceChangeKind.StateChanged && change.State != AudioDeviceState.Active))
+        {
+            if (selectedOutputDevice?.Id == id)
+                SelectOutput(null);
+            if (selectedInputDevice?.Id == id)
+                SelectEndpoint(Mic, ref micVolume, ref selectedInputDevice, null, nameof(SelectedInputDevice));
+        }
         _ = RefreshDevicesAsync();
     });
 
@@ -161,7 +175,8 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
             if (!inputDevices.SequenceEqual(inputs))
                 Set(ref inputDevices, inputs, nameof(InputDevices));
             SelectOutput(PickDevice(OutputDevices, preferredOutputId));
-            Set(ref selectedInputDevice, PickDevice(InputDevices, preferredInputId), nameof(SelectedInputDevice));
+            SelectEndpoint(Mic, ref micVolume, ref selectedInputDevice, PickDevice(InputDevices, preferredInputId),
+                nameof(SelectedInputDevice));
         });
     }
 
@@ -173,26 +188,35 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
 
     private void SelectOutput(AudioDevice? device)
     {
-        bool switched = selectedOutputDevice?.Id != device?.Id;
-        if (switched)
+        if (selectedOutputDevice?.Id != device?.Id)
         {
             ++sessionRevision;
-            ++masterVolume.Revision;
-            masterVolume = new();
             RestoreSoloMutes();
             ReplaceSessions([]);
-            Master.ResetMeter();
             foreach (var channel in Channels)
                 channel.ResetMeter();
         }
-        Set(ref selectedOutputDevice, device, nameof(SelectedOutputDevice));
+        SelectEndpoint(Master, ref masterVolume, ref selectedOutputDevice, device, nameof(SelectedOutputDevice));
         if (device is not null)
-        {
-            ReadVolume(Master, masterVolume, device.Id, null);
             RefreshSessions(device.Id);
+    }
+
+    private void SelectEndpoint(ChannelViewModel channel, ref VolumeTarget target, ref AudioDevice? selected,
+        AudioDevice? device, string propertyName)
+    {
+        bool switched = selected?.Id != device?.Id;
+        if (switched)
+        {
+            ++target.Revision;
+            target = new() { PendingBaseDb = !channel.IsCustom ? channel.BaseDb : null };
+            channel.UpdateEndpointRange(null);
+            channel.ResetMeter();
         }
+        Set(ref selected, device, propertyName);
+        if (device is not null)
+            ReadEndpointVolume(channel, device.Id, target);
         else if (switched)
-            Master.ObserveVolume(0, false);
+            channel.ObserveEndpointVolume(default, (float)channel.MinDb);
     }
 
     private void OnSessionsChanged(object? sender, AudioSessionChange change) => Post(() =>
@@ -280,6 +304,14 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
     // A channel without a known volume adopts the app's current volume instead of overwriting it.
     private void ApplyChannel(AudioSessionId id, VolumeTarget target, ChannelViewModel channel, bool replaceSoloMute = false)
     {
+        if (!channel.IsCustom)
+        {
+            target.Volume = null;
+            target.Mute = null;
+            ApplySessionBaseDb(channel, id, target);
+            ReadVolume(channel, target, id.EndpointId, id);
+            return;
+        }
         float? volume = channel.HasVolume ? (float)(channel.VolumePercent / 100) : null;
         if (volume is not null || channel.IsSoloMuted || replaceSoloMute)
             WriteVolume(target, id.EndpointId, id, volume, channel.Mute || channel.IsSoloMuted);
@@ -287,13 +319,80 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
             ReadVolume(channel, target, id.EndpointId, id);
     }
 
+    private void ChannelModeChanged(ChannelViewModel channel)
+    {
+        if (channel == Master || channel == Mic)
+        {
+            (channel == Master ? masterVolume : micVolume).PendingBaseDb = null;
+            return;
+        }
+        if (!disposed && Channels.Contains(channel))
+        {
+            UpdateSolo();
+            if (!channel.IsCustom)
+            {
+                foreach (var (id, entry) in sessions)
+                {
+                    if (assignments.GetValueOrDefault(entry.ProcessName) != channel)
+                        continue;
+                    entry.Volume.Mute = null;
+                    ReadVolume(channel, entry.Volume, id.EndpointId, id);
+                }
+            }
+        }
+    }
+
+    private void ApplyBaseDb(ChannelViewModel channel)
+    {
+        if (disposed || channel.IsCustom)
+            return;
+        if (channel == Master || channel == Mic)
+        {
+            if (channel.BaseDb is { } db)
+                WriteEndpointDb(channel, (float)db);
+            return;
+        }
+        foreach (var (id, entry) in sessions)
+        {
+            if (assignments.GetValueOrDefault(entry.ProcessName) == channel)
+            {
+                ApplySessionBaseDb(channel, id, entry.Volume);
+                ReadVolume(channel, entry.Volume, id.EndpointId, id);
+            }
+        }
+    }
+
+    private void ApplySessionBaseDb(ChannelViewModel channel, AudioSessionId id, VolumeTarget target)
+    {
+        if (channel.BaseDb is { } db)
+        {
+            WriteVolume(target, id.EndpointId, id, (float)ChannelViewModel.FromDecibels(db), null);
+            target.Volume = null;
+        }
+    }
+
+    private void WriteEndpointDb(ChannelViewModel channel, float decibels)
+    {
+        if (disposed || (channel == Master ? selectedOutputDevice : selectedInputDevice) is not { } device)
+            return;
+        var target = channel == Master ? masterVolume : micVolume;
+        target.PendingBaseDb = null;
+        _ = WriteAudioAsync(engine.SetEndpointVolumeDbAsync(device.Id, decibels), "set endpoint volume in dB");
+        ReadEndpointVolume(channel, device.Id, target);
+    }
+
+    // Both the solo switches and the temporary mutes are limited to Custom app channels.
     private void UpdateSolo()
     {
-        bool anySolo = Channels.Any(channel => channel.Solo);
+        bool anySolo = Channels.Any(channel => channel.IsCustom && channel.Solo);
         foreach (var channel in Channels)
         {
-            channel.UpdateSoloMute(anySolo && !channel.Solo);
-            WriteChannel(channel, null, channel.Mute);
+            bool muted = anySolo && !channel.Solo;
+            if (channel.IsCustom && muted != channel.IsSoloMuted)
+            {
+                channel.UpdateSoloMute(muted);
+                WriteChannel(channel, null, channel.Mute);
+            }
         }
     }
 
@@ -308,12 +407,16 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
 
     private void WriteChannel(ChannelViewModel channel, float? volume, bool? mute)
     {
-        if (disposed)
+        if (disposed || !channel.IsCustom)
             return;
-        if (channel == Master)
+        if (channel == Master || channel == Mic)
         {
-            if (SelectedOutputDevice is { } device)
-                WriteVolume(masterVolume, device.Id, null, volume, mute);
+            if ((channel == Master ? selectedOutputDevice : selectedInputDevice) is { } device)
+            {
+                var target = channel == Master ? masterVolume : micVolume;
+                WriteVolume(target, device.Id, null, volume, mute);
+                ReadEndpointVolume(channel, device.Id, target);
+            }
             return;
         }
         if (mute is not null && channel.IsSoloMuted)
@@ -349,7 +452,9 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
     private void OnEndpointVolumeChanged(object? sender, EndpointVolumeChange change) => Post(() =>
     {
         if (SelectedOutputDevice?.Id == change.EndpointId)
-            ReadVolume(Master, masterVolume, change.EndpointId, null);
+            ReadEndpointVolume(Master, change.EndpointId, masterVolume);
+        if (SelectedInputDevice?.Id == change.EndpointId)
+            ReadEndpointVolume(Mic, change.EndpointId, micVolume);
     });
 
     private void OnSessionVolumeChanged(object? sender, SessionVolumeChange change) => Post(() =>
@@ -359,12 +464,29 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
             ReadVolume(channel, entry.Volume, change.SessionId.EndpointId, change.SessionId);
     });
 
-    private void ReadVolume(ChannelViewModel channel, VolumeTarget target, string endpointId, AudioSessionId? sessionId)
+    private void ReadEndpointVolume(ChannelViewModel channel, string endpointId, VolumeTarget target)
+    {
+        int revision = ++target.Revision;
+        _ = ReadAudioAsync(engine.GetEndpointVolumeStateAsync(endpointId), "read endpoint volume", result =>
+        {
+            if (revision != target.Revision || result is not { } current)
+                return;
+            channel.UpdateEndpointRange(current.Range);
+            channel.ObserveEndpointVolume(current.Volume, current.Decibels);
+            if (revision == target.Revision && target.PendingBaseDb is { } saved)
+            {
+                target.PendingBaseDb = null;
+                if (saved >= current.Range.MinDb && saved <= current.Range.MaxDb)
+                    WriteEndpointDb(channel, current.Range.Snap(saved));
+            }
+        });
+    }
+
+    private void ReadVolume(ChannelViewModel channel, VolumeTarget target, string endpointId, AudioSessionId sessionId)
     {
         // A notification can contain an older write. Read the current value and discard superseded reads.
         int revision = ++target.Revision;
-        _ = ReadAudioAsync(sessionId is { } id
-            ? engine.GetSessionVolumeAsync(id) : engine.GetEndpointVolumeAsync(endpointId), "read volume", result =>
+        _ = ReadAudioAsync(engine.GetSessionVolumeAsync(sessionId), "read volume", result =>
         {
             if (revision != target.Revision || result is not { } current)
                 return;
@@ -422,9 +544,12 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
         if (disposed || peaks is null)
             return;
         string? endpointId = SelectedOutputDevice?.Id;
+        string? inputId = SelectedInputDevice?.Id;
         for (int i = 0; i < peaks.Count; i++)
         {
             var peak = peaks[i];
+            if (peak.SessionId is null && peak.EndpointId == inputId)
+                Mic.AccumulateMeter(peak.Level);
             if (peak.EndpointId != endpointId)
                 continue;
             if (peak.SessionId is not { } id)
@@ -434,6 +559,7 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
         }
         var now = clock.GetElapsedTime(startTime);
         Master.PublishMeter(now);
+        Mic.PublishMeter(now);
         for (int i = 0; i < Channels.Count; i++)
             Channels[i].PublishMeter(now);
     }
@@ -470,7 +596,12 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
         try
         {
             store.Save(new(StudioSettings.CurrentVersion, Channels.Select(channel => channel.CaptureSettings()).ToArray(),
-                preferredOutputId, preferredInputId, meterRateHz) { Theme = Theme });
+                preferredOutputId, preferredInputId, meterRateHz)
+            {
+                Theme = Theme,
+                Master = Master.CaptureSettings(),
+                Mic = Mic.CaptureSettings()
+            });
             saveDue = null;
         }
         catch (Exception error)
@@ -500,6 +631,7 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
         internal float? Volume;
         internal bool? Mute;
         internal int Revision;
+        internal double? PendingBaseDb;
     }
 
     private sealed record SessionEntry(string ProcessName, VolumeTarget Volume);

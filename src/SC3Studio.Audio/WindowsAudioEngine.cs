@@ -64,6 +64,26 @@ public sealed partial class WindowsAudioEngine : AudioEngine
     public override Task<AudioVolume?> GetEndpointVolumeAsync(string endpointId) =>
         AccessEndpointVolume<AudioVolume?>(endpointId, "Read endpoint volume", volume => new AudioVolume(volume.MasterVolumeLevelScalar, volume.Mute));
 
+    public override Task<EndpointVolumeState?> GetEndpointVolumeStateAsync(string endpointId) =>
+        AccessEndpointVolume<EndpointVolumeState?>(endpointId, "Read endpoint volume state", control =>
+            new EndpointVolumeState(new(control.MasterVolumeLevelScalar, control.Mute),
+                control.MasterVolumeLevel, ReadDbRange(control)));
+
+    public override Task<bool> SetEndpointVolumeDbAsync(string endpointId, float decibels) =>
+        AccessEndpointVolume(endpointId, "Set endpoint volume in dB", control =>
+        {
+            if (!float.IsFinite(decibels))
+                return false;
+            control.MasterVolumeLevel = ReadDbRange(control).Snap(decibels);
+            return true;
+        });
+
+    private static EndpointDbRange ReadDbRange(AudioEndpointVolume control)
+    {
+        var range = control.VolumeRange;
+        return new(range.MinDecibels, range.MaxDecibels, range.IncrementDecibels);
+    }
+
     public override Task<bool> SetEndpointVolumeAsync(string endpointId, float volume) =>
         AccessEndpointVolume(endpointId, "Set endpoint volume", control =>
         {
