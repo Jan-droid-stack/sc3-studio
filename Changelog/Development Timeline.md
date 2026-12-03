@@ -4,7 +4,7 @@ Newest first. [CHANGELOG.md](../CHANGELOG.md) is the short, user-facing list; th
 
 | Date | What changed | Evidence | Limits |
 | --- | --- | --- | --- |
-| 2026-12-03 · P2-4 | Calm black-and-white mixer window with four switchable themes (see the commit log) | [P2-4 note](../Verification/P2-4%20Mixer%20Window.md) | Fake audio only; live meter, wheel, keyboard and real apps not checked |
+| 2026-12-03 · P2-4 | Calm black-and-white mixer window with four switchable themes (`ea2f322`) | [P2-4 note](../Verification/P2-4%20Mixer%20Window.md) | Fake audio only; live meter, wheel, keyboard and real apps not checked |
 | 2026-12-03 · P2-4a | The chosen theme is saved in settings and restored at start (`1e659ee`) | [P2-3 note, P2-4a section](../Verification/P2-3%20Mixer%20View%20Models.md) | 58 tests pass; no visual check |
 | 2026-12-03 · P2-3 | Mixer view models and app start-up; fixed apps jumping to full volume (settings version 2) (`1f76999`) | [P2-3 note](../Verification/P2-3%20Mixer%20View%20Models.md) · [Architecture](../ARCHITECTURE.md) | 56 tests pass; fake audio only, no visible UI |
 | 2026-12-03 · P2-2 | Volume curves, versioned settings file and local JSON log (`77a14b1`) | [P2-2 note](../Verification/P2-2%20Curves%20Settings%20and%20Logging.md) · [Architecture](../ARCHITECTURE.md) | 40 tests pass; not yet shown in the app; no crash-during-save test |

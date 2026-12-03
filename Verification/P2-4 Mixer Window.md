@@ -1,6 +1,6 @@
 # P2-4 Mixer window
 
-Task P2-4 · commit: see the [timeline](../Changelog/Development%20Timeline.md) · checked 2026-12-03
+Task P2-4 · commit: `ea2f322` · checked 2026-12-03
 
 ## What was built
 
