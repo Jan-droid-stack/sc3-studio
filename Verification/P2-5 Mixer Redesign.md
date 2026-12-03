@@ -1,6 +1,6 @@
 # P2-5 Mixer redesign
 
-Task P2-5 · commit: see the [timeline](../Changelog/Development%20Timeline.md) · checked 2026-12-03
+Task P2-5 · commit: `a3a21de` · checked 2026-12-03
 
 ## What was built
 
