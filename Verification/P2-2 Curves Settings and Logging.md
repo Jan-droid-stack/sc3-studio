@@ -1,6 +1,6 @@
 # P2-2: curves, settings and logging
 
-Commit `PENDING`, 2026-12-03. Design: [ARCHITECTURE.md](../ARCHITECTURE.md).
+Commit `77a14b1`, 2026-12-03. Design: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## What was built
 
