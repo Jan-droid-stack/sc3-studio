@@ -18,7 +18,7 @@ Fixed from the P2-4 review: screenshots now match their theme (the capture scrip
 
 ## Second pass: modes, Mic strip and base levels (2026-12-04)
 
-Built on Codex's P2-5b/c view-model members.
+Built on Codex's P2-5b/c view-model members. Commit `592f199`.
 
 - **Default / Custom switch** under every strip name (Mic, channels, Master): a quiet LED that is lit in Custom. In **Default** the fader cap becomes a flat outline with no lit line and cannot be dragged or focused (it follows the real level), the percent and dB readouts are read-only, and mute and solo are disabled because the view model ignores them in Default. In **Custom** the fader, fine keys, mute and solo work, and the dB reading can be typed (for example "−12" or "−∞").
 - **Base level** (Default only): a dB box that reads "Factory" when no base is set (null), + and − keys in 0.5 dB steps (starting from the current level, staying inside the strip's dB range; the step grows if the endpoint's own dB increment snaps it back), the mouse wheel on the box, and a × that clears it back to Factory. Typing an empty value or "factory" also clears it.
