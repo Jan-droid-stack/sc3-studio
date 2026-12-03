@@ -41,7 +41,7 @@ Reviewed by Claude: dispatcher use, no direct state changes from engine callback
 - Two sessions of one channel appearing at the same moment before a volume is known: the channel adopts one of them, and neither is overwritten.
 - Process-wide exit while a save is failing (the failure is logged only).
 
-## P2-4a: saved theme (commit `PENDING`)
+## P2-4a: saved theme (commit `1e659ee`)
 
 Settings gain a `theme` field (default `Dark`; the schema stays version 2, so older files without it load as Dark). `MixerViewModel` has a two-way `Theme` and a read-only `ThemeNames` (Dark, Light, Graphite, Paper). An unknown saved name is logged and replaced by Dark; changes save after the usual 1 s debounce. Reviewed by Claude. `dotnet build` gave 0 warnings and 0 errors and `dotnet test` passed 58 (2 new theme tests plus assertions in the settings tests). Not verified: that the theme actually restyles the window (done in the UI work) and a restart with a hand-edited theme name in the real settings file.
 
