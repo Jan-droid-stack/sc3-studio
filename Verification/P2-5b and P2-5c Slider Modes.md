@@ -1,6 +1,6 @@
 # P2-5b and P2-5c: slider modes, base level, Mic and real endpoint dB ranges
 
-Commit `PENDINGB`, 2026-12-04. Builds on [P2-3](P2-3%20Mixer%20View%20Models.md) and [P2-5a](P2-5a%20Solo%20and%20dB.md). Design: [ARCHITECTURE.md](../ARCHITECTURE.md).
+Commit `3b6419d`, 2026-12-04. Builds on [P2-3](P2-3%20Mixer%20View%20Models.md) and [P2-5a](P2-5a%20Solo%20and%20dB.md). Design: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## What was built
 

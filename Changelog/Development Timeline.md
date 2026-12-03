@@ -4,8 +4,8 @@ Newest first. [CHANGELOG.md](../CHANGELOG.md) is the short, user-facing list; th
 
 | Date | What changed | Evidence | Limits |
 | --- | --- | --- | --- |
-| 2026-12-04 · P2-5b/c | Every slider can stay on factory behaviour (Default) or take custom control; Mic channel; real endpoint dB ranges; 0 dB is a real base level (`PENDINGB`) | [P2-5b/c note](../Verification/P2-5b%20and%20P2-5c%20Slider%20Modes.md) | 88 tests pass; fake audio and read-only probe only |
-| 2026-12-04 · P1-4a | Diagnostic tool can save short WAV clips of pad presses (`PENDINGA`) | [P1-4a note](../Verification/P1-4a%20Pad%20Clips.md) | Not run with real pad presses |
+| 2026-12-04 · P2-5b/c | Every slider can stay on factory behaviour (Default) or take custom control; Mic channel; real endpoint dB ranges; 0 dB is a real base level (`3b6419d`) | [P2-5b/c note](../Verification/P2-5b%20and%20P2-5c%20Slider%20Modes.md) | 88 tests pass; fake audio and read-only probe only |
+| 2026-12-04 · P1-4a | Diagnostic tool can save short WAV clips of pad presses (`5c722ab`) | [P1-4a note](../Verification/P1-4a%20Pad%20Clips.md) | Not run with real pad presses |
 | 2026-12-03 · P2-5 | Mixer redesigned as a dark graphite control surface; design system in DESIGN.md (`a3a21de`) | [P2-5 note](../Verification/P2-5%20Mixer%20Redesign.md) | Fake audio only; default theme still Dark; dragging, keyboard and focus not tried by hand |
 | 2026-12-03 · P2-5a | Solo for one channel and dB values for volume and level (`3d3e5a5`) | [P2-5a note](../Verification/P2-5a%20Solo%20and%20dB.md) | 68 tests pass; fake audio only; solo mutes stay if the app is killed |
 | 2026-12-03 · P2-4 | Calm black-and-white mixer window with four switchable themes (`ea2f322`) | [P2-4 note](../Verification/P2-4%20Mixer%20Window.md) | Fake audio only; live meter, wheel, keyboard and real apps not checked |

@@ -1,6 +1,6 @@
 # P1-4a: pad clips in the diagnostic tool
 
-Commit `PENDINGA`, 2026-12-04. Background: [P1-3 hardware test run](P1-3%20Hardware%20Test%20Run.md), [Diagnostic utility](../Reference/Diagnostic%20Utility.md).
+Commit `5c722ab`, 2026-12-04. Background: [P1-3 hardware test run](P1-3%20Hardware%20Test%20Run.md), [Diagnostic utility](../Reference/Diagnostic%20Utility.md).
 
 ## What was built
 
