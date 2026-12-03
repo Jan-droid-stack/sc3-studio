@@ -1,0 +1,120 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
+using SC3Studio.Core;
+using Xunit;
+
+namespace SC3Studio.Tests;
+
+public sealed class SettingsStoreTests : IDisposable
+{
+    private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("sc3-settings-");
+    private string SettingsPath => Path.Combine(directory.FullName, "settings.json");
+
+    [Fact]
+    public void MissingFileReturnsDefaultsWithoutCreatingAFile()
+    {
+        var settings = new SettingsStore(NullLogger.Instance, SettingsPath).Load();
+
+        Assert.Equal(StudioSettings.CurrentVersion, settings.Version);
+        Assert.Equal(["Game", "Chat", "Music", "Browser"], settings.Channels.Select(channel => channel.Name));
+        Assert.Equal(30, settings.MeterRateHz);
+        Assert.Null(settings.OutputDeviceId);
+        Assert.Null(settings.InputDeviceId);
+        Assert.False(File.Exists(SettingsPath));
+    }
+
+    [Fact]
+    public void SavesAndReplacesSettings()
+    {
+        var store = new SettingsStore(NullLogger.Instance, SettingsPath);
+        store.Save(StudioSettings.CreateDefaults());
+        var curve = new FaderCurveOptions(FaderCurveKind.Custom, 0.1, 0.9, 0.05, 0.1, 0.02, -40,
+            [new(0, 0), new(0.5, 0.2), new(1, 1)]);
+        store.Save(new(StudioSettings.CurrentVersion, [new("Voice", true, curve, ["discord", "teams"])],
+            "render-id", "capture-id", 45));
+
+        var loaded = store.Load();
+        Assert.Equal("render-id", loaded.OutputDeviceId);
+        Assert.Equal("capture-id", loaded.InputDeviceId);
+        Assert.Equal(45, loaded.MeterRateHz);
+        var channel = Assert.Single(loaded.Channels);
+        Assert.Equal("Voice", channel.Name);
+        Assert.True(channel.Mute);
+        Assert.Equal(["discord", "teams"], channel.ProcessNames);
+        Assert.Equal(curve with { Points = null }, channel.Curve with { Points = null });
+        Assert.Equal(curve.Points!, channel.Curve.Points!);
+        Assert.Equal(SettingsPath, Assert.Single(Directory.GetFiles(directory.FullName)));
+    }
+
+    [Theory]
+    [InlineData("{ broken json ")]
+    [InlineData("""{"version":1,"meterRateHz":0}""")]
+    public void CorruptFileIsPreservedAndLogged(string contents)
+    {
+        using var provider = new JsonFileLoggerProvider(directory.FullName);
+        File.WriteAllText(SettingsPath, contents);
+        var store = new SettingsStore(provider.CreateLogger(nameof(SettingsStore)), SettingsPath);
+
+        Assert.Equal(4, store.Load().Channels.Count);
+        string backup = Assert.Single(Directory.GetFiles(directory.FullName, "settings.corrupt-*.json"));
+        Assert.False(File.Exists(SettingsPath));
+        Assert.Equal(contents, File.ReadAllText(backup));
+        using var log = JsonDocument.Parse(Assert.Single(File.ReadAllLines(Path.Combine(directory.FullName, "studio.jsonl"))));
+        Assert.Equal("Warning", log.RootElement.GetProperty("level").GetString());
+        Assert.Contains(backup, log.RootElement.GetProperty("message").GetString());
+        store.Save(StudioSettings.CreateDefaults());
+        Assert.Equal(contents, File.ReadAllText(backup));
+    }
+
+    [Fact]
+    public void FutureVersionIsPreservedAndLogged()
+    {
+        using var provider = new JsonFileLoggerProvider(directory.FullName);
+        const string contents = """{"version":99,"newField":{"value":true}}""";
+        File.WriteAllText(SettingsPath, contents);
+        var store = new SettingsStore(provider.CreateLogger(nameof(SettingsStore)), SettingsPath);
+
+        Assert.Equal(4, store.Load().Channels.Count);
+        Assert.Throws<InvalidOperationException>(() => new SettingsStore(NullLogger.Instance, SettingsPath).Save(StudioSettings.CreateDefaults()));
+        Assert.Equal(contents, File.ReadAllText(SettingsPath));
+        Assert.Empty(Directory.GetFiles(directory.FullName, "settings.corrupt-*.json"));
+        Assert.Contains("newer than supported", File.ReadAllText(Path.Combine(directory.FullName, "studio.jsonl")));
+    }
+
+    [Fact]
+    public void LockedFileRemainsInPlaceUntilItCanBePreserved()
+    {
+        File.WriteAllText(SettingsPath, "corrupt");
+        var store = new SettingsStore(NullLogger.Instance, SettingsPath);
+
+        using (File.Open(SettingsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Equal(4, store.Load().Channels.Count);
+
+        Assert.Equal("corrupt", File.ReadAllText(SettingsPath));
+        Assert.Equal(4, store.Load().Channels.Count);
+        Assert.False(File.Exists(SettingsPath));
+        Assert.Equal("corrupt", File.ReadAllText(Assert.Single(Directory.GetFiles(directory.FullName))));
+    }
+
+    [Fact]
+    public void FailedPartialWriteKeepsOriginalAndRemovesTempFile()
+    {
+        var store = new SettingsStore(NullLogger.Instance, SettingsPath);
+        var settings = StudioSettings.CreateDefaults();
+        store.Save(settings);
+        byte[] original = File.ReadAllBytes(SettingsPath);
+
+        Assert.Throws<IOException>(() => store.Save(settings with { MeterRateHz = 60 }, temporary =>
+        {
+            temporary.Write("{\"version\":"u8);
+            temporary.Flush();
+            throw new IOException("Simulated interrupted write.");
+        }));
+
+        Assert.Equal(original, File.ReadAllBytes(SettingsPath));
+        Assert.Equal(30, store.Load().MeterRateHz);
+        Assert.Equal(SettingsPath, Assert.Single(Directory.GetFiles(directory.FullName)));
+    }
+
+    public void Dispose() => directory.Delete(recursive: true);
+}

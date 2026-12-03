@@ -1,15 +1,16 @@
 # Volume curves and fine control
 
-**Status: planned (task P2-2, being written).** Nothing here works yet.
+**Status: logic done and tested (task P2-2, 40 tests pass), not yet visible in the app.** The sliders and settings screen come with P2-3 and P2-4. Still software-only.
 
 ## Software-only
 
 The test run found no HID reports from the faders, so the app cannot read their position ([Hardware research](../HARDWARE_RESEARCH.md)). Curves and fine control therefore act on the on-screen faders and are labelled as software-only. They do not change how the physical SC3 faders behave.
 
-## Planned
+## What exists
 
-- Curves: linear, logarithmic, custom.
-- Minimum and maximum, dead zone, fine step.
-- Settings saved locally ([Local Data and Privacy](../Engineering/Local%20Data%20and%20Privacy.md)).
+- Curves: linear, logarithmic (default floor -60 dB) and custom points. Invalid options are rejected with an error, not silently clamped.
+- Minimum and maximum volume, bottom and top dead zones, fine step.
+- An inverse, so the screen can show a volume that changed elsewhere.
+- Settings saved locally ([Local Data and Privacy](../Engineering/Local%20Data%20and%20Privacy.md)). Details: [P2-2 note](../Verification/P2-2%20Curves%20Settings%20and%20Logging.md).
 
 [Home](../SC3%20Studio.md) · [Mixer and per-app volume](Mixer%20and%20Per-App%20Volume.md) · [Hardware support](Hardware%20Support.md)

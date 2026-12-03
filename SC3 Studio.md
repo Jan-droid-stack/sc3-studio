@@ -4,7 +4,7 @@
 > Phase 1 (hardware discovery) is done: the SC3's faders and buttons sent no HID reports, and only the pads show up (as audio bursts). Phase 2 builds a software mixer that does not depend on the SC3; its audio engine exists, the mixer screen does not yet. This vault separates what is built from what is verified.
 
 > [!tip] Pick up where you left off
-> [Resume checkpoint](Project/Resume%20Checkpoint.md) · [Work queue](WORK_QUEUE.md) · [Latest verification: P1-3 hardware test run](Verification/P1-3%20Hardware%20Test%20Run.md)
+> [Resume checkpoint](Project/Resume%20Checkpoint.md) · [Work queue](WORK_QUEUE.md) · [Latest verification: P2-2 curves, settings and logging](Verification/P2-2%20Curves%20Settings%20and%20Logging.md)
 
 ## Start here
 
@@ -31,7 +31,7 @@
 > [Getting started](Reference/Getting%20Started.md) · [Diagnostic utility](Reference/Diagnostic%20Utility.md) · [Hardware research](HARDWARE_RESEARCH.md) · [README](README.md)
 
 > [!success]- Verification: evidence and limits
-> [Verification index](Verification/Verification%20Index.md) · [P1-1 solution skeleton](Verification/P1-1%20Solution%20Skeleton.md) · [P1-2 diagnostic utility](Verification/P1-2%20Diagnostic%20Utility.md) · [P1-3 hardware test run](Verification/P1-3%20Hardware%20Test%20Run.md)
+> [Verification index](Verification/Verification%20Index.md) · [P1-1 solution skeleton](Verification/P1-1%20Solution%20Skeleton.md) · [P1-2 diagnostic utility](Verification/P1-2%20Diagnostic%20Utility.md) · [P1-3 hardware test run](Verification/P1-3%20Hardware%20Test%20Run.md) · [P2-1 audio engine](Verification/P2-1%20Audio%20Engine.md) · [P2-2 curves, settings and logging](Verification/P2-2%20Curves%20Settings%20and%20Logging.md)
 
 > [!question]- Project: scope and plan
 > [Project map](Project/Project%20Map.md) · [Resume checkpoint](Project/Resume%20Checkpoint.md) · [Needs Jan](Project/Needs%20Jan.md) · [Roadmap](ROADMAP.md) · [Work queue](WORK_QUEUE.md) · [Vault maintenance](Project/Vault%20Maintenance.md)

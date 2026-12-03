@@ -7,7 +7,7 @@ flowchart LR
     SC3[SC3 device] --> HW[SC3Studio.Hardware<br/>mock backend only]
     SC3 --> WIN[Windows audio]
     WIN --> AUD[SC3Studio.Audio<br/>NAudio engine]
-    HW --> CORE[SC3Studio.Core<br/>ids, events, states]
+    HW --> CORE[SC3Studio.Core<br/>ids, events, curves, settings, log]
     AUD --> CORE
     CORE --> APP[SC3Studio.App<br/>WPF shell]
     DIAG[SC3Studio.Diagnostics<br/>read-only tool] --> SC3
@@ -19,7 +19,7 @@ flowchart LR
 
 | Project | Role | State |
 | --- | --- | --- |
-| SC3Studio.Core | Control ids, input events, connection states | Built |
+| SC3Studio.Core | Control ids, input events, connection states, fader curves, settings, local log file | Built |
 | SC3Studio.Hardware | Backend interface and mock; no real HID code | Built (mock only) |
 | SC3Studio.Audio | Devices, volume, app sessions, peak meters; fake engine for tests | Built (P2-1) |
 | SC3Studio.App | WPF shell | Empty window |

@@ -27,6 +27,14 @@ The Windows backend owns Core Audio objects and callback registrations on one ba
 
 The first peak subscriber starts a shared timer at about 30 Hz by default. It samples active endpoints and watched sessions. The last unsubscribe stops sampling. Await `DisposeAsync()` to stop the worker and release audio resources.
 
+## Curves, settings and logging
+
+Core curves and fine control act only on the app's on-screen faders. The PC cannot read the SC3's physical faders. The UI can send the mapped volume scalar to the audio engine and use the inverse to display external changes.
+
+Active travel maps to `t` from 0 to 1 after removing the end dead zones. Linear uses `t`. Logarithmic uses `(f^(1 - t) - f) / (1 - f)`, where `f = 10^(floorDb/20)` and the default floor is -60 dB. Custom curves interpolate strictly increasing points, scaling each axis from its first and last point to 0 and 1. The curve result scales to the channel's minimum and maximum volume. The inverse uses the inner edges of the dead zones for boundary volumes and for external volumes outside the channel range. Fine steps add or subtract a fixed amount of the volume scalar within the channel limits.
+
+Settings live in `%LOCALAPPDATA%\SC3 Studio\settings.json`. Saves replace the file atomically. Invalid files are preserved as `settings.corrupt-<timestamp>.json` when the filesystem permits the rename. A future settings version stays on disk while the app uses defaults in memory. Default process names are examples. Logs stay in the local `logs` directory as JSON lines, with one previous file kept on rotation. There is no telemetry.
+
 ## Rules
 
 - Hardware, audio and UI live in separate projects.
