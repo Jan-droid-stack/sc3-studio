@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SC3Studio.App/SC3Studio.App.csproj" />
+    <Project Path="src/SC3Studio.Audio/SC3Studio.Audio.csproj" />
+    <Project Path="src/SC3Studio.Core/SC3Studio.Core.csproj" />
+    <Project Path="src/SC3Studio.Diagnostics/SC3Studio.Diagnostics.csproj" />
+    <Project Path="src/SC3Studio.Hardware/SC3Studio.Hardware.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SC3Studio.Tests/SC3Studio.Tests.csproj" />
+  </Folder>
+</Solution>

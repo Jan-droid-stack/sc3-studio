@@ -17,4 +17,11 @@ Phase 1 (hardware discovery) has started. Nothing is usable yet. See ROADMAP.md 
 
 ## Build
 
-Requires Windows 11 and the .NET 10 SDK. Build instructions are added with the solution skeleton (task P1-1).
+Requires Windows 11 and the .NET 10 SDK. Run these commands from the repository root in PowerShell.
+
+```powershell
+dotnet build SC3Studio.slnx -c Debug
+dotnet test SC3Studio.slnx -c Debug
+dotnet run --project .\src\SC3Studio.App\SC3Studio.App.csproj
+dotnet run --project .\src\SC3Studio.Diagnostics\SC3Studio.Diagnostics.csproj
+```

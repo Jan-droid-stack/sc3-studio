@@ -12,12 +12,12 @@ Status: planned. Filled in as the solution skeleton (P1-1) lands.
 
 | Project | Responsibility |
 | --- | --- |
-| SC3Studio.Core | Shared models, settings, logging, volume curves. No hardware or UI references. |
-| SC3Studio.Hardware | SC3 device access over HID, plus a mock backend with the same interface. |
-| SC3Studio.Audio | Windows audio: devices, per-application sessions, meters, later DSP. |
-| SC3Studio.App | WPF user interface (MVVM). |
-| SC3Studio.Diagnostics | Read-only console utility for hardware discovery. |
-| SC3Studio.Tests | Unit and integration tests. |
+| SC3Studio.Core | Shared control IDs, input events, and device connection states. |
+| SC3Studio.Hardware | Backend interface and an on-demand mock that simulates fader and pad events. |
+| SC3Studio.Audio | Placeholder for Windows audio devices, sessions, and meters. |
+| SC3Studio.App | WPF shell with an empty main window for the future MVVM UI. |
+| SC3Studio.Diagnostics | Console stub for the hardware discovery utility. |
+| SC3Studio.Tests | xUnit tests for mock connection, input, disconnection, and disposal. |
 
 ## Rules
 
