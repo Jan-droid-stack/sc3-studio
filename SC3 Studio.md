@@ -38,3 +38,7 @@
 
 > [!note]- Changelog: what changed
 > [Development timeline](Changelog/Development%20Timeline.md) · [Changelog (short, user-facing)](CHANGELOG.md)
+
+## Explore the graph
+
+Press **Ctrl+G** (or the graph button in the ribbon) in Obsidian. The **SC3 Studio Graph** plugin opens a 3D "brain" of the notes: Project in the frontal lobe, Product and Engineering in the parietal lobe, Verification in the temporal lobe, Reference in the occipital lobe, the Changelog in the cerebellum, and this home note in the stem. Larger nodes have more incoming links. The **Brain** and **Clusters** buttons switch layouts. How to refresh it: [Vault maintenance](Project/Vault%20Maintenance.md#refresh-the-graph).
