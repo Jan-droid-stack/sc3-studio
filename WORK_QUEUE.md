@@ -2,6 +2,10 @@
 
 ## Next session
 
+- STOPPED 2026-12-03 (usage limit). Codex runs for P2-5b (slider modes, base dB, Mic, endpoint dB range) and P1-4a (pad clips) were stopped mid-task: their partial edits are uncommitted in the working tree, next to the UI session's uncommitted P2-5 redesign (DESIGN.md, Themes, MainWindow, Attachments). Briefs are saved in `Progress/briefs/`. Restart: rerun the P2-5b and P1-4a briefs with Codex (tell it partial work exists), verify each in the "Audio engine & mixer" session, then the "UI & design" session finishes P2-5 (screenshots, docs, commit).
+- Open question for Jan: research MV-Silicon's HID tuning protocol (web only, no device contact) as the one lead for deeper SC3 control.
+- After P1-4a: Jan's extra hardware test (mic slider with live mic, each pad 5 times with --pad-clips, Fader 2, Mute 3, mute buttons with live mic).
+
 - Phase 1 is done and pushed (https://github.com/Jan-droid-stack/sc3-studio, public, MIT). Key result (HARDWARE_RESEARCH.md): no HID reports from any control in shared read mode; faders, mute and monitor buttons are invisible to the PC; pads produce audio bursts in the capture stream (not the prior-art tone pairs). So the app cannot read the faders; fader compensation must be software-only and labelled as such.
 - graphify graph built 2026-12-03 from code only (AST, no doc extraction): tell every verify or UI session to run `graphify query "<question>"` first (with `$env:GRAPHIFY_NO_AUTO_REFRESH='1'`), refresh it with `graphify update .` after large changes. Load the ponytail skill before writing coding briefs.
 - Standing sessions (Endpoint Lab style): reuse "Verify and commit P2-1 audio engine" as the "Audio engine & mixer" session via SendMessage for later backend checks; app refuses new sessions on background-event turns.
@@ -27,6 +31,15 @@
 | P2-2 | Volume curves and fine control in Core: linear, logarithmic, custom curve, min and max, dead zone, fine step; persistent local settings and structured local logging | Codex | done | 77a14b1 |
 | P2-3 | Mixer view models (MVVM) wiring P2-1 and P2-2: channels with name, mute, numeric value, meter with peak hold, app-to-channel assignment | Codex | done | 1f76999 | |
 | P2-4 | WPF mixer UI: 4+ large vertical faders, numeric input, meters, device pickers, dark charcoal theme | Claude session | done | `ea2f322` |
+
+| P2-5a | Solo per channel and dB values for display | Codex | verifying | |
+| P2-5b | Per-slider Default / Custom mode, base dB in Default mode, two-way dB input, Mic channel, endpoint dB range (mic may allow above 0 dB) | Codex | next | |
+| P2-5 | Mixer redesign from Jan's brief (DESIGN.md): dark graphite control surface | Claude "UI & design" | running | |
+
+## Boost above 0 dB (Jan wants it, 2026-12-03)
+
+- Windows volumes can only attenuate. A base level above 0 dB for apps or the mic needs the app to process the audio itself: apps play into a virtual audio device, SC3 Studio applies gain with a limiter, then outputs to the SC3 (mic: capture SC3 mic, boost, expose as a virtual microphone for Discord and games).
+- Needs a virtual audio driver: ask Jan before installing anything and before choosing one. Planned with phase 4 (mic processing and routing). The physical SC3 fader range itself cannot be changed (firmware only).
 
 ## Optional extra hardware tests (before phase 3)
 
