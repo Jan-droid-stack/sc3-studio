@@ -2,6 +2,8 @@
 
 An unofficial Windows companion app for the FIFINE AmpliGame SC3 USB audio mixer. It is not affiliated with or endorsed by FIFINE.
 
+Documentation: start at [SC3 Studio.md](<SC3 Studio.md>) (also an Obsidian vault home note).
+
 The SC3 hardware stays as it is. The software compensates for the short fader travel with fine digital control, configurable sensitivity and volume curves, per-application volume and microphone processing.
 
 ## Status

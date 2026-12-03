@@ -1,0 +1,13 @@
+# Development timeline
+
+Newest first. [CHANGELOG.md](../CHANGELOG.md) is the short, user-facing list; this table adds evidence and limits.
+
+| Date | What changed | Evidence | Limits |
+| --- | --- | --- | --- |
+| 2026-12-03 · P1-3 | Wrote up the first SC3 test run: device identity, interfaces, per-control results, compatibility matrix (`77b457e`) | [P1-3 note](../Verification/P1-3%20Hardware%20Test%20Run.md) · [Hardware research](../HARDWARE_RESEARCH.md) | 0 HID reports; pads once each; no writes tested |
+| 2026-12-03 · Licence | Published the project under the MIT licence (`c83737e`) | [LICENSE](../LICENSE) | Not a verification task |
+| 2026-12-03 · P1-2 | Read-only diagnostic tool: device inventory, HID and audio capture (`cb5287f`) | [P1-2 note](../Verification/P1-2%20Diagnostic%20Utility.md) | 15 tests pass; HID capture never saw a real report |
+| 2026-12-03 · P1-1 | Six-project solution and a simulated SC3 (`2a45ee9`) | [P1-1 note](../Verification/P1-1%20Solution%20Skeleton.md) | 4 tests pass; no real device |
+| 2026-12-03 · P1-0 | Project start: work queue and documentation (`43394d9`) | [Work queue](../WORK_QUEUE.md) | Docs only |
+
+[Home](../SC3%20Studio.md) · [Verification index](../Verification/Verification%20Index.md)
