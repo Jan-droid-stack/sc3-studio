@@ -9,7 +9,7 @@ internal static class Program
         SC3 Studio read-only diagnostics
 
         inventory [--vid XXXX --pid YYYY] [--out DIR]
-        capture [--audio] [--seconds N] [--vid XXXX --pid YYYY] [--out DIR]
+        capture [--audio [--pad-clips]] [--seconds N] [--vid XXXX --pid YYYY] [--out DIR]
         --help
 
         With no command, run inventory. IDs are four hex digits and must be specified together.
@@ -88,14 +88,17 @@ internal static class Program
             """);
 
         using var session = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        log.StartCapture();
+        using var capture = new CancellationTokenSource();
+        log.StartCapture(options.PadClips);
+        if (options.PadClips)
+            Console.WriteLine("WAV clips will be saved only for segments labelled with \"pad\" (case-insensitive).");
         if (options.Seconds is { } seconds)
             session.CancelAfter(TimeSpan.FromSeconds(seconds));
 
         CancellationToken token = session.Token;
         List<Task> readers = [];
         foreach (var hid in inventory.Hid.Where(item => item.IsCandidate))
-            readers.Add(Task.Run(() => HidCapture.ReadAsync(hid, log, token)));
+            readers.Add(Task.Run(() => HidCapture.ReadAsync(hid, log, capture.Token)));
 
         if (options.Audio)
         {
@@ -103,7 +106,8 @@ internal static class Program
             if (inputs.Length == 0)
                 Console.WriteLine("No active SC3 audio capture endpoint found.");
             foreach (var endpoint in inputs)
-                readers.Add(Task.Run(() => AudioCapture.ReadAsync(endpoint, log, token)));
+                readers.Add(Task.Run(() => AudioCapture.ReadAsync(endpoint, log,
+                    options.PadClips && endpoint == inputs[0], capture.Token)));
         }
 
         var quit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -141,16 +145,22 @@ internal static class Program
         finally
         {
             session.Cancel();
-            await Task.WhenAll(readers);
+            try { await log.EndCaptureAsync(); }
+            finally
+            {
+                capture.Cancel();
+                await Task.WhenAll(readers);
+            }
         }
     }
 
-    private sealed record Options(bool Capture, bool Audio, int? Seconds, UsbId? UsbOverride, string Output)
+    private sealed record Options(bool Capture, bool Audio, bool PadClips, int? Seconds, UsbId? UsbOverride, string Output)
     {
         public static Options Parse(string[] args)
         {
             bool capture = args.Length > 0 && args[0] == "capture";
             bool audio = false;
+            bool padClips = false;
             int? seconds = null;
             int? vid = null;
             int? pid = null;
@@ -166,6 +176,9 @@ internal static class Program
                 {
                     case "--audio" when capture:
                         audio = true;
+                        break;
+                    case "--pad-clips" when capture:
+                        padClips = true;
                         break;
                     case "--seconds" when capture:
                         if (!int.TryParse(Value(), NumberStyles.None, CultureInfo.InvariantCulture, out int limit)
@@ -191,7 +204,9 @@ internal static class Program
 
             if ((vid is null) != (pid is null))
                 throw new ArgumentException("--vid and --pid must be supplied together.");
-            return new(capture, audio, seconds, vid is { } v && pid is { } p ? new UsbId(v, p) : null, output);
+            if (padClips && !audio)
+                throw new ArgumentException("--pad-clips requires --audio.");
+            return new(capture, audio, padClips, seconds, vid is { } v && pid is { } p ? new UsbId(v, p) : null, output);
         }
 
         private static int ParseId(string value, string option) =>

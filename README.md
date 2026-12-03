@@ -34,10 +34,13 @@ From the repository root in PowerShell, run these commands to inventory devices 
 ```powershell
 dotnet run --project .\src\SC3Studio.Diagnostics\SC3Studio.Diagnostics.csproj -- inventory
 dotnet run --project .\src\SC3Studio.Diagnostics\SC3Studio.Diagnostics.csproj -- capture --audio
+dotnet run --project .\src\SC3Studio.Diagnostics\SC3Studio.Diagnostics.csproj -- capture --audio --pad-clips
 ```
 
 During capture, type a label and press Enter before moving a control, then press Enter again to end the segment. Type `q` and press Enter, or press Ctrl+C, to finish. Add `--seconds 30` to stop automatically after 30 seconds.
 
-The utility prints the full path of the archive at the end. By default it lands in `logs\diag-<yyyyMMdd-HHmmss>.zip` under the repository root. Use `--out <dir>` to change the output directory. Audio capture saves RMS levels and frequency peaks only.
+The utility prints the full path of the archive at the end. By default it lands in `logs\diag-<yyyyMMdd-HHmmss>.zip` under the repository root. Use `--out <dir>` to change the output directory.
+
+`--audio` logs RMS levels and frequency peaks. The summary shows per-segment block counts, maximum and median RMS, counts above -80 dBFS, and the most frequent FFT peak pairs from blocks above that threshold. Add `--pad-clips` to save a native-format WAV for each label containing `pad` (case-insensitive). Each clip starts at the segment marker and lasts up to 10 seconds. The session folder and ZIP both contain the `clip-<n>-<label>.wav` files.
 
 The descriptor hex in the inventory comes from HidSharp's reconstruction of Windows HID metadata.

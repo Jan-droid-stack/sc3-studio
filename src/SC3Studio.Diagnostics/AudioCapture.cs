@@ -12,7 +12,7 @@ internal static class AudioCapture
     private static readonly Guid PcmSubFormat = new("00000001-0000-0010-8000-00AA00389B71");
     private delegate float ReadSample(ReadOnlySpan<byte> sample);
 
-    public static async Task ReadAsync(AudioEndpoint endpoint, DiagnosticLog log, CancellationToken token)
+    public static async Task ReadAsync(AudioEndpoint endpoint, DiagnosticLog log, bool savePadClips, CancellationToken token)
     {
         try
         {
@@ -28,11 +28,15 @@ internal static class AudioCapture
             var block = new float[(int)Math.Round(format.SampleRate / 20.0) * format.Channels];
             var analysis = new AudioAnalysis(format.SampleRate, format.Channels);
             int used = 0;
-            recorder.DataAvailable += (bytes, flags, _, _) =>
+            if (savePadClips)
+                log.SetPadClipFormat(format);
+            recorder.DataAvailable += (bytes, flags, _, qpcPosition) =>
             {
                 if ((flags & AudioClientBufferFlags.DataDiscontinuity) != 0)
                     used = 0;
                 bool silent = (flags & AudioClientBufferFlags.Silent) != 0;
+                if (savePadClips)
+                    log.WritePadAudio(bytes, silent, (flags & AudioClientBufferFlags.TimestampError) == 0 ? qpcPosition : 0);
                 for (int frame = 0; frame + format.BlockAlign <= bytes.Length && !token.IsCancellationRequested;
                     frame += format.BlockAlign)
                 {
