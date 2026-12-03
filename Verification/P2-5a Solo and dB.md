@@ -1,6 +1,6 @@
 # P2-5a: solo and dB values
 
-Commit `PENDING`, 2026-12-03. Builds on [P2-3 mixer view models](P2-3%20Mixer%20View%20Models.md).
+Commit `3d3e5a5`, 2026-12-03. Builds on [P2-3 mixer view models](P2-3%20Mixer%20View%20Models.md).
 
 ## What was built
 
