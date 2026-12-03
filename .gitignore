@@ -5,3 +5,5 @@ artifacts/
 .vs/
 Progress/
 logs/
+.obsidian/
+.trash/
