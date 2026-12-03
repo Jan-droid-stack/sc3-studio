@@ -4,7 +4,7 @@
 > Phase 1 (hardware discovery) is done. The first real test run showed that the SC3 sent no HID reports for faders or buttons, and that only the pads show up (as audio bursts). Phase 2 builds the software mixer, which does not depend on the SC3. This vault keeps what was built separate from what was verified.
 
 > [!tip] Pick up where you left off
-> [Work queue](WORK_QUEUE.md) · [Latest verification: P1-3 hardware test run](Verification/P1-3%20Hardware%20Test%20Run.md)
+> [Work queue](WORK_QUEUE.md) · [Latest verification: P2-1 audio engine](Verification/P2-1%20Audio%20Engine.md)
 
 ## Start here
 
@@ -26,7 +26,7 @@
 > [Architecture](ARCHITECTURE.md) · [Hardware research](HARDWARE_RESEARCH.md)
 
 > [!success]- Verification: evidence and limits
-> [Verification index](Verification/Verification%20Index.md) · [P1-1 solution skeleton](Verification/P1-1%20Solution%20Skeleton.md) · [P1-2 diagnostic utility](Verification/P1-2%20Diagnostic%20Utility.md) · [P1-3 hardware test run](Verification/P1-3%20Hardware%20Test%20Run.md)
+> [Verification index](Verification/Verification%20Index.md) · [P1-1 solution skeleton](Verification/P1-1%20Solution%20Skeleton.md) · [P1-2 diagnostic utility](Verification/P1-2%20Diagnostic%20Utility.md) · [P1-3 hardware test run](Verification/P1-3%20Hardware%20Test%20Run.md) · [P2-1 audio engine](Verification/P2-1%20Audio%20Engine.md)
 
 > [!info]- Changelog: what changed
 > [Development timeline](Changelog/Development%20Timeline.md) · [Changelog (short, user-facing)](CHANGELOG.md)

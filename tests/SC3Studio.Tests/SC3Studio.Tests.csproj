@@ -6,6 +6,7 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/SC3Studio.Audio/SC3Studio.Audio.csproj" />
     <ProjectReference Include="../../src/SC3Studio.Core/SC3Studio.Core.csproj" />
     <ProjectReference Include="../../src/SC3Studio.Diagnostics/SC3Studio.Diagnostics.csproj" />
     <ProjectReference Include="../../src/SC3Studio.Hardware/SC3Studio.Hardware.csproj" />
