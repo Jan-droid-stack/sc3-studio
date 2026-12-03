@@ -35,7 +35,7 @@ public sealed class SettingsStore
                     return StudioSettings.CreateDefaults();
                 }
 
-                if (version != StudioSettings.CurrentVersion)
+                if (version < StudioSettings.OldestVersion)
                     throw new JsonException($"Unsupported settings version {version}.");
                 return ReadSettings(document);
             }
@@ -93,7 +93,7 @@ public sealed class SettingsStore
         {
             using var document = ReadDocument();
             int version = ReadVersion(document);
-            if (version != StudioSettings.CurrentVersion)
+            if (version > StudioSettings.CurrentVersion || version < StudioSettings.OldestVersion)
                 throw new InvalidOperationException($"Cannot overwrite settings version {version}.");
             // Validate even if Save is the first operation on an existing file.
             _ = ReadSettings(document);
@@ -116,7 +116,8 @@ public sealed class SettingsStore
         var settings = document.RootElement.Deserialize<StudioSettings>(JsonOptions)
             ?? throw new JsonException("Settings must contain an object.");
         settings.Validate();
-        return settings;
+        // Older files are upgraded in memory and rewritten as the current version on the next save.
+        return settings with { Version = StudioSettings.CurrentVersion };
     }
 
     private static int ReadVersion(JsonDocument document)

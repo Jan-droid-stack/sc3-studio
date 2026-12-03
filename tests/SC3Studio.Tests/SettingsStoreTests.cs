@@ -67,6 +67,20 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void VersionOneFileLoadsWithUnknownVolumeAndIsUpgradedOnSave()
+    {
+        File.WriteAllText(SettingsPath, """{"version":1,"channels":[{"name":"Game","mute":false,"curve":{},"processNames":["game"]}],"meterRateHz":30}""");
+        var store = new SettingsStore(NullLogger.Instance, SettingsPath);
+
+        var loaded = store.Load();
+        Assert.Equal(StudioSettings.CurrentVersion, loaded.Version);
+        Assert.Null(Assert.Single(loaded.Channels).Volume);
+        store.Save(loaded with { Channels = [loaded.Channels[0] with { Volume = 0.4 }] });
+        Assert.Equal(0.4, store.Load().Channels[0].Volume);
+        Assert.Empty(Directory.GetFiles(directory.FullName, "settings.corrupt-*.json"));
+    }
+
+    [Fact]
     public void FutureVersionIsPreservedAndLogged()
     {
         using var provider = new JsonFileLoggerProvider(directory.FullName);

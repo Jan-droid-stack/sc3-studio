@@ -22,13 +22,15 @@ flowchart LR
 | SC3Studio.Core | Control ids, input events, connection states, fader curves, settings, local log file | Built |
 | SC3Studio.Hardware | Backend interface and mock; no real HID code | Built (mock only) |
 | SC3Studio.Audio | Devices, volume, app sessions, peak meters; fake engine for tests | Built (P2-1) |
-| SC3Studio.App | WPF shell | Empty window |
+| SC3Studio.App | WPF shell, composition root, mixer view models (`--fake-audio` runs without real audio) | Logic built (P2-3), window still empty |
 | SC3Studio.Diagnostics | Read-only device and capture tool | Built ([Diagnostic Utility](../Reference/Diagnostic%20Utility.md)) |
 | SC3Studio.Tests | xUnit tests | Built |
 
 ## Threads
 
 The Windows audio backend runs on one background MTA worker. Events (device, volume, session, peak, fault) are raised on the engine worker; UI code must dispatch to the UI thread. Peak sampling runs at about 30 Hz only while someone subscribes.
+
+The app layer sits on the UI thread. `MixerViewModel` and `ChannelViewModel` change bindable state only there: engine events are posted through `IUiDispatcher`, and audio calls are asynchronous and their errors are logged. Meters publish only the latest sample.
 
 ## Rules
 

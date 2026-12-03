@@ -35,6 +35,14 @@ Active travel maps to `t` from 0 to 1 after removing the end dead zones. Linear 
 
 Settings live in `%LOCALAPPDATA%\SC3 Studio\settings.json`. Saves replace the file atomically. Invalid files are preserved as `settings.corrupt-<timestamp>.json` when the filesystem permits the rename. A future settings version stays on disk while the app uses defaults in memory. Default process names are examples. Logs stay in the local `logs` directory as JSON lines, with one previous file kept on rotation. There is no telemetry.
 
+## Mixer view models
+
+`App.xaml.cs` composes the WPF shell with the Windows audio engine, or the in-memory engine with `--fake-audio`. `MixerViewModel` tracks sessions on the selected output. Process assignments are case-insensitive, and a process belongs to at most one channel. A missing preferred device falls back to the Windows default for its flow until the saved ID reappears. Device selection is local to the app.
+
+On-screen volume edits fan out to assigned sessions. A channel with a known volume (saved, set on screen or read from an app) applies it and its mute to new sessions; a channel with no known volume adopts the first session's volume and writes nothing. External volume and mute changes update the channel display without writing back. Channel volumes are saved in settings version 2 (version 1 files still load). The master uses a linear fader and the selected endpoint's volume and mute.
+
+Engine notifications post to the UI dispatcher. The UI consumes the latest pending sample at the configured engine meter rate, using the loudest assigned session per channel. Peaks hold for 1.5 seconds before falling. Settings edits save after one second of inactivity, and shutdown flushes pending edits before disposing the audio worker and logger.
+
 ## Rules
 
 - Hardware, audio and UI live in separate projects.

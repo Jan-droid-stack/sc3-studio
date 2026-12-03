@@ -1,6 +1,8 @@
 namespace SC3Studio.Core;
 
-public sealed record ChannelSettings(string Name, bool Mute, FaderCurveOptions Curve, IReadOnlyList<string> ProcessNames);
+// Volume is null until the app has seen or set the channel's volume. Added in settings version 2.
+public sealed record ChannelSettings(
+    string Name, bool Mute, FaderCurveOptions Curve, IReadOnlyList<string> ProcessNames, double? Volume = null);
 
 public sealed record StudioSettings(
     int Version,
@@ -9,7 +11,8 @@ public sealed record StudioSettings(
     string? InputDeviceId,
     int MeterRateHz)
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
+    internal const int OldestVersion = 1;
 
     public static StudioSettings CreateDefaults() => new(CurrentVersion, [
         new("Game", false, new(), ["FortniteClient-Win64-Shipping"]),
@@ -29,6 +32,8 @@ public sealed record StudioSettings(
             if (channel is null || string.IsNullOrWhiteSpace(channel.Name) || channel.Curve is null ||
                 channel.ProcessNames is null || channel.ProcessNames.Any(string.IsNullOrWhiteSpace))
                 throw new ArgumentException("Each channel needs a name, curve and a list of non-blank process names.", nameof(Channels));
+            if (channel.Volume is not (null or (>= 0 and <= 1)))
+                throw new ArgumentException("Channel volume must be between 0 and 1.", nameof(Channels));
             _ = new FaderCurve(channel.Curve);
         }
     }
