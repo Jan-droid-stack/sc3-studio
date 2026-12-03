@@ -3,6 +3,7 @@
 ## Next session
 
 - Phase 1 is done and pushed (https://github.com/Jan-droid-stack/sc3-studio, public, MIT). Key result (HARDWARE_RESEARCH.md): no HID reports from any control in shared read mode; faders, mute and monitor buttons are invisible to the PC; pads produce audio bursts in the capture stream (not the prior-art tone pairs). So the app cannot read the faders; fader compensation must be software-only and labelled as such.
+- After P2-1 is committed: build the graphify graph once (`graphify-out/` is git-ignored), tell every verify or UI session to query it first, refresh it after large changes. Load the ponytail skill before writing coding briefs.
 - Next: phase 2 (digital mixer), which needs no SC3 data. Start with P2-1. Route Claude tasks to their own sessions (start_session), Codex for all code.
 - Inventory already seen (2026-12-03, read-only): SC3 is VID 3142 / PID 0C33 (MV-SILICON chip). Interface MI_03 is a consumer-control (media keys) HID collection with 1-byte reports: volume up/down, mute, play/pause, next, previous, stop, fast forward. Interface MI_04 is a vendor HID collection (usage page 0xFF00, usage 0x55AA) with 256-byte input and output reports and an 8-byte feature report. Only reading is allowed.
 - Codex sandbox notes: parallel MSBuild fails there (use -m:1) and NuGet restore needs a local feed in the git-ignored artifacts\ folder. Delete artifacts\ when verifying.
