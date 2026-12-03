@@ -4,6 +4,7 @@ Newest first. [CHANGELOG.md](../CHANGELOG.md) is the short, user-facing list; th
 
 | Date | What changed | Evidence | Limits |
 | --- | --- | --- | --- |
+| 2026-12-04 · P2-5d | Made the mic reconnect test reliable; the brief stale level after a device switch is cosmetic (`PENDING`) | [P2-5b/c note](../Verification/P2-5b%20and%20P2-5c%20Slider%20Modes.md) | 30 repeated runs and 88 tests pass |
 | 2026-12-04 · P2-5 | Mixer window: Default / Custom switch, follow-only fader, Mic strip, base level in dB, fader dB range marks (`592f199`) | [P2-5 note](../Verification/P2-5%20Mixer%20Redesign.md#second-pass-modes-mic-strip-and-base-levels-2026-12-04) | Fake audio only; dragging, keyboard and typing not tried by hand; one flaky view-model test seen once |
 | 2026-12-04 · P2-5b/c | Every slider can stay on factory behaviour (Default) or take custom control; Mic channel; real endpoint dB ranges; 0 dB is a real base level (`3b6419d`) | [P2-5b/c note](../Verification/P2-5b%20and%20P2-5c%20Slider%20Modes.md) | 88 tests pass; fake audio and read-only probe only |
 | 2026-12-04 · P1-4a | Diagnostic tool can save short WAV clips of pad presses (`5c722ab`) | [P1-4a note](../Verification/P1-4a%20Pad%20Clips.md) | Not run with real pad presses |

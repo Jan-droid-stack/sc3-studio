@@ -182,10 +182,12 @@ public sealed class MixerViewModelTests
         Assert.Equal(0.5f, (await test.Engine.GetEndpointVolumeAsync(UsbMic.Id))!.Value.Volume);
 
         await test.Engine.SetDeviceStateAsync(UsbMic.Id, AudioDeviceState.Unplugged);
-        await test.Until(() => test.Mixer.SelectedInputDevice?.Id == Mic.Id);
+        await test.Until(() => test.Mixer.SelectedInputDevice?.Id == Mic.Id && mic.Mute);
         await test.Engine.SetDeviceStateAsync(UsbMic.Id, AudioDeviceState.Active);
-        await test.Until(() => test.Mixer.SelectedInputDevice?.Id == UsbMic.Id && Math.Abs(mic.VolumeDb + 10) < 0.00001);
-        Assert.NotEqual(0.5f, (await test.Engine.GetEndpointVolumeAsync(UsbMic.Id))!.Value.Volume);
+        // The fallback can also show -10 dB. Only the USB mic reports unmuted.
+        await test.Until(() => test.Mixer.SelectedInputDevice?.Id == UsbMic.Id && !mic.Mute &&
+            Math.Abs(mic.VolumeDb + 10) < 0.00001);
+        Assert.Equal(-10, (await test.Engine.GetEndpointVolumeStateAsync(UsbMic.Id))!.Value.Decibels, 5);
     }
 
     [Fact]
