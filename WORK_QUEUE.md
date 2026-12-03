@@ -3,7 +3,8 @@
 ## Next session
 
 - Phase 1 is done and pushed (https://github.com/Jan-droid-stack/sc3-studio, public, MIT). Key result (HARDWARE_RESEARCH.md): no HID reports from any control in shared read mode; faders, mute and monitor buttons are invisible to the PC; pads produce audio bursts in the capture stream (not the prior-art tone pairs). So the app cannot read the faders; fader compensation must be software-only and labelled as such.
-- After P2-1 is committed: build the graphify graph once (`graphify-out/` is git-ignored), tell every verify or UI session to query it first, refresh it after large changes. Load the ponytail skill before writing coding briefs.
+- graphify graph built 2026-12-03 from code only (AST, no doc extraction): tell every verify or UI session to run `graphify query "<question>"` first (with `$env:GRAPHIFY_NO_AUTO_REFRESH='1'`), refresh it with `graphify update .` after large changes. Load the ponytail skill before writing coding briefs.
+- Standing sessions (Endpoint Lab style): reuse "Verify and commit P2-1 audio engine" as the "Audio engine & mixer" session via SendMessage for later backend checks; app refuses new sessions on background-event turns.
 - Next: phase 2 (digital mixer), which needs no SC3 data. Start with P2-1. Route Claude tasks to their own sessions (start_session), Codex for all code.
 - Inventory already seen (2026-12-03, read-only): SC3 is VID 3142 / PID 0C33 (MV-SILICON chip). Interface MI_03 is a consumer-control (media keys) HID collection with 1-byte reports: volume up/down, mute, play/pause, next, previous, stop, fast forward. Interface MI_04 is a vendor HID collection (usage page 0xFF00, usage 0x55AA) with 256-byte input and output reports and an 8-byte feature report. Only reading is allowed.
 - Codex sandbox notes: parallel MSBuild fails there (use -m:1) and NuGet restore needs a local feed in the git-ignored artifacts\ folder. Delete artifacts\ when verifying.
@@ -22,8 +23,8 @@
 
 | Id | Task | Worker | Status | Commit |
 | --- | --- | --- | --- | --- |
-| P2-1 | Audio engine in SC3Studio.Audio: list and watch output and input devices (auto-detect plug and unplug), master volume and mute, per-application audio sessions with volume and mute, peak meters; async, with tests against an abstraction | Codex | pending | |
-| P2-2 | Volume curves and fine control in Core: linear, logarithmic, custom curve, min and max, dead zone, fine step; persistent local settings and structured local logging | Codex | pending | |
+| P2-1 | Audio engine in SC3Studio.Audio: list and watch output and input devices (auto-detect plug and unplug), master volume and mute, per-application audio sessions with volume and mute, peak meters; async, with tests against an abstraction | Codex | done | fadfdfb |
+| P2-2 | Volume curves and fine control in Core: linear, logarithmic, custom curve, min and max, dead zone, fine step; persistent local settings and structured local logging | Codex | running | |
 | P2-3 | Mixer view models (MVVM) wiring P2-1 and P2-2: channels with name, mute, numeric value, meter with peak hold, app-to-channel assignment | Codex | pending | |
 | P2-4 | WPF mixer UI: 4+ large vertical faders, numeric input, meters, device pickers, dark charcoal theme | Claude session | pending | |
 
