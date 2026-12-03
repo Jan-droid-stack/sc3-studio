@@ -7,8 +7,9 @@ This repository is also an Obsidian vault. Open the repository folder as a vault
 1. Add a note in `Verification/` (what was built, how it was verified, commit, what was not verified).
 2. Add a row to [Development timeline](../Changelog/Development%20Timeline.md).
 3. Update the [Verification index](../Verification/Verification%20Index.md) and the handoff in [WORK_QUEUE.md](../WORK_QUEUE.md).
-4. Add a line to the short [CHANGELOG.md](../CHANGELOG.md) if users would care.
-5. Link every new note from an index and from at least one related note.
+4. Update the [Product](../SC3%20Studio.md#browse-by-area) and [Engineering](../Engineering/System%20Map.md) notes the task affects (feature status, system map, safety and privacy rules). Mark planned features as planned, never as working.
+5. Add a line to the short [CHANGELOG.md](../CHANGELOG.md) if users would care.
+6. Link every new note from an index and from at least one related note.
 
 ## Public repository rules
 
