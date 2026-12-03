@@ -1,0 +1,20 @@
+# SC3 Studio
+
+An unofficial Windows companion app for the FIFINE AmpliGame SC3 USB audio mixer. It is not affiliated with or endorsed by FIFINE.
+
+The SC3 hardware stays as it is. The software compensates for the short fader travel with fine digital control, configurable sensitivity and volume curves, per-application volume and microphone processing.
+
+## Status
+
+Phase 1 (hardware discovery) has started. Nothing is usable yet. See ROADMAP.md and WORK_QUEUE.md.
+
+## Principles
+
+- Everything runs locally. No telemetry, no cloud, nothing leaves the PC.
+- The app only claims hardware features that were verified on a real device (see HARDWARE_RESEARCH.md).
+- Discovery is read-only: no firmware flashing, no vendor commands, no changes to device settings.
+- A mock hardware backend lets the app run without the SC3.
+
+## Build
+
+Requires Windows 11 and the .NET 10 SDK. Build instructions are added with the solution skeleton (task P1-1).
