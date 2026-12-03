@@ -26,7 +26,7 @@
 | P2-1 | Audio engine in SC3Studio.Audio: list and watch output and input devices (auto-detect plug and unplug), master volume and mute, per-application audio sessions with volume and mute, peak meters; async, with tests against an abstraction | Codex | done | fadfdfb |
 | P2-2 | Volume curves and fine control in Core: linear, logarithmic, custom curve, min and max, dead zone, fine step; persistent local settings and structured local logging | Codex | done | 77a14b1 |
 | P2-3 | Mixer view models (MVVM) wiring P2-1 and P2-2: channels with name, mute, numeric value, meter with peak hold, app-to-channel assignment | Codex | done | 1f76999 | |
-| P2-4 | WPF mixer UI: 4+ large vertical faders, numeric input, meters, device pickers, dark charcoal theme | Claude session | pending | |
+| P2-4 | WPF mixer UI: 4+ large vertical faders, numeric input, meters, device pickers, dark charcoal theme | Claude session | done | (this commit) |
 
 ## Optional extra hardware tests (before phase 3)
 

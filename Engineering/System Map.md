@@ -22,7 +22,7 @@ flowchart LR
 | SC3Studio.Core | Control ids, input events, connection states, fader curves, settings, local log file | Built |
 | SC3Studio.Hardware | Backend interface and mock; no real HID code | Built (mock only) |
 | SC3Studio.Audio | Devices, volume, app sessions, peak meters; fake engine for tests | Built (P2-1) |
-| SC3Studio.App | WPF shell, composition root, mixer view models (`--fake-audio` runs without real audio) | Logic built (P2-3), window still empty |
+| SC3Studio.App | WPF shell, composition root, mixer view models (`--fake-audio` runs without real audio) | Mixer window built (P2-4, themes in `Themes/`); checked with fake audio only |
 | SC3Studio.Diagnostics | Read-only device and capture tool | Built ([Diagnostic Utility](../Reference/Diagnostic%20Utility.md)) |
 | SC3Studio.Tests | xUnit tests | Built |
 

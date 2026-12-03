@@ -4,7 +4,7 @@
 > Phase 1 (hardware discovery) is done: the SC3's faders and buttons sent no HID reports, and only the pads show up (as audio bursts). Phase 2 builds a software mixer that does not depend on the SC3; its audio engine exists, the mixer screen does not yet. This vault separates what is built from what is verified.
 
 > [!tip] Pick up where you left off
-> [Resume checkpoint](Project/Resume%20Checkpoint.md) · [Work queue](WORK_QUEUE.md) · [Latest verification: P2-3 mixer view models](Verification/P2-3%20Mixer%20View%20Models.md)
+> [Resume checkpoint](Project/Resume%20Checkpoint.md) · [Work queue](WORK_QUEUE.md) · [Latest verification: P2-4 mixer window](Verification/P2-4%20Mixer%20Window.md)
 
 ## Start here
 
@@ -22,7 +22,7 @@
 ## Browse by area
 
 > [!example]- Product: what the app does
-> [Mixer and per-app volume](Product/Mixer%20and%20Per-App%20Volume.md) · [Volume curves and fine control](Product/Volume%20Curves%20and%20Fine%20Control.md) · [Hardware support](Product/Hardware%20Support.md) · [Pads](Product/Pads.md)
+> [Mixer and per-app volume](Product/Mixer%20and%20Per-App%20Volume.md) · [Themes](Product/Themes.md) · [Volume curves and fine control](Product/Volume%20Curves%20and%20Fine%20Control.md) · [Hardware support](Product/Hardware%20Support.md) · [Pads](Product/Pads.md)
 
 > [!abstract]- Engineering: how it is built
 > [System map](Engineering/System%20Map.md) · [Hardware safety](Engineering/Hardware%20Safety.md) · [Local data and privacy](Engineering/Local%20Data%20and%20Privacy.md) · [Architecture](ARCHITECTURE.md)

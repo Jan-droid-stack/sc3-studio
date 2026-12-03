@@ -10,6 +10,7 @@ One note per finished task: what was built, how it was checked, and what was not
 | P2-1 | [Audio engine](P2-1%20Audio%20Engine.md) | `fadfdfb` | Core Audio engine plus fake, 21 tests pass |
 | P2-2 | [Curves, settings and logging](P2-2%20Curves%20Settings%20and%20Logging.md) | `77a14b1` | Curves, settings file, log file; 40 tests pass |
 | P2-3 | [Mixer view models](P2-3%20Mixer%20View%20Models.md) | `1f76999` | Mixer logic; start-up volume bug fixed; 56 tests pass |
+| P2-4 | [Mixer window](P2-4%20Mixer%20Window.md) | (this commit) | Window and 4 themes; screenshots with fake audio; 58 tests pass; no real audio |
 
 Task P1-0 (project start, `43394d9`) created the docs and work queue; it has no code to verify.
 

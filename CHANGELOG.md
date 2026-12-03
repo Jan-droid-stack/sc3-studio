@@ -8,3 +8,4 @@
 - Volume curves (linear, logarithmic, custom), saved settings and a local log file for the mixer (logic only, not in the app yet).
 - Mixer logic (channels, per-app assignment, device choice, meters, saved volumes) behind the empty window; apps keep their volume when the mixer starts.
 - The chosen theme is remembered between app starts.
+- Mixer window: four channel strips and a master with on-screen faders, meters, device pickers and app assignment, in four calm themes (Dark, Light, Graphite, Paper). Checked with fake audio only.

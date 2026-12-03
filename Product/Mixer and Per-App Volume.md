@@ -1,6 +1,6 @@
 # Mixer and per-app volume
 
-**Status: phase 2, in progress.** Audio engine (P2-1), curves and settings (P2-2) and the mixer logic (P2-3) are done and tested. There is no visible mixer screen until P2-4. Still software-only.
+**Status: phase 2, in progress.** Audio engine (P2-1), curves and settings (P2-2), the mixer logic (P2-3) and the mixer window (P2-4) are done. The window is checked only with the fake audio engine so far, not against real apps. Still software-only.
 
 ## What it is for
 
@@ -13,6 +13,8 @@ A digital mixer on screen with 4 or more large virtual faders, so volume can be 
 - Live meters with peak hold, channel names, numeric input.
 
 ## What exists today
+
+The mixer window ([P2-4 note](../Verification/P2-4%20Mixer%20Window.md), [themes](Themes.md)): four channel strips and a master with faders, percent boxes, fine buttons, mute, meters with peak hold and assigned apps; device pickers; a list of running apps with a channel picker. These are on-screen faders; the SC3's own faders are not read by the PC.
 
 The mixer view models in `SC3Studio.App` ([P2-3 note](../Verification/P2-3%20Mixer%20View%20Models.md)): channels with app assignment, master, device choice with fallback to the Windows default, meters, saved settings. A channel never overwrites an app's volume until it knows one (saved, chosen on screen, or read from the app).
 

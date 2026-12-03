@@ -1,4 +1,201 @@
 <Window x:Class="SC3Studio.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SC3 Studio" />
+        xmlns:app="clr-namespace:SC3Studio.App"
+        Title="SC3 Studio" Width="980" Height="800" MinWidth="520" MinHeight="720"
+        Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}"
+        FontFamily="Segoe UI" FontSize="13" Typography.NumeralAlignment="Tabular">
+    <Window.Resources>
+        <DataTemplate x:Key="ChannelStrip">
+            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="6" Padding="6" Margin="3" MinWidth="76">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" MinHeight="140" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="76" />
+                    </Grid.RowDefinitions>
+                    <TextBox Grid.Row="0" Text="{Binding Name}" TextAlignment="Center" Padding="2,4" FontWeight="SemiBold"
+                             AutomationProperties.Name="Channel name" KeyDown="CommitOnEnter" />
+                    <Grid Grid.Row="1" Margin="0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                        </Grid.ColumnDefinitions>
+                        <Slider Style="{StaticResource Fader}" Value="{Binding FaderPosition, Mode=TwoWay}"
+                                AutomationProperties.Name="{Binding Name, StringFormat={}{0} volume}"
+                                PreviewMouseWheel="Fader_MouseWheel" />
+                        <app:LevelMeter Grid.Column="1" Margin="0,11"
+                                        Level="{Binding MeterLevel}" Peak="{Binding PeakHold}"
+                                        TrackBrush="{DynamicResource BorderBrush}" FillBrush="{DynamicResource AccentBrush}"
+                                        PeakBrush="{DynamicResource TextBrush}"
+                                        AutomationProperties.Name="{Binding Name, StringFormat={}{0} level}" />
+                    </Grid>
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="PercentBox" TextAlignment="Right" KeyDown="CommitOnEnter"
+                                 Text="{Binding VolumePercent, StringFormat={}{0:0.#}, UpdateSourceTrigger=LostFocus}"
+                                 AutomationProperties.Name="{Binding Name, StringFormat={}{0} volume percent}" />
+                        <TextBlock Grid.Column="1" Text="%" Style="{StaticResource Muted}" Margin="4,0,0,0"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Grid.Row="3" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="{Binding (Validation.Errors)[0].ErrorContent, ElementName=PercentBox}">
+                        <TextBlock.Visibility>
+                            <Binding Path="(Validation.HasError)" ElementName="PercentBox">
+                                <Binding.Converter>
+                                    <BooleanToVisibilityConverter />
+                                </Binding.Converter>
+                            </Binding>
+                        </TextBlock.Visibility>
+                    </TextBlock>
+                    <UniformGrid Grid.Row="4" Rows="1" Margin="0,6,0,0">
+                        <Button Content="+" Command="{Binding FineUpCommand}" Margin="0,0,2,0"
+                                AutomationProperties.Name="{Binding Name, StringFormat={}{0} fine volume up}" />
+                        <Button Content="−" Command="{Binding FineDownCommand}" Margin="2,0,0,0"
+                                AutomationProperties.Name="{Binding Name, StringFormat={}{0} fine volume down}" />
+                    </UniformGrid>
+                    <ToggleButton Grid.Row="5" Content="Mute" IsChecked="{Binding Mute}" Margin="0,6,0,0"
+                                  AutomationProperties.Name="{Binding Name, StringFormat={}{0} mute}" />
+                    <ScrollViewer Grid.Row="6" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <ItemsControl ItemsSource="{Binding AssignedProcessNames}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                   ToolTip="{Binding}" FontSize="12" />
+                                        <Button Grid.Column="1" Content="×" MinHeight="24" MinWidth="24" Padding="0"
+                                                BorderThickness="0" Background="Transparent"
+                                                Command="{Binding DataContext.UnassignAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{Binding StringFormat=Remove {0} from this channel}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="4,0,4,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="140" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="SC3 Studio" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="Theme" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox Grid.Column="2" ItemsSource="{Binding ThemeNames}" SelectedItem="{Binding Theme}"
+                      AutomationProperties.Name="Theme" />
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="104" />
+            </Grid.ColumnDefinitions>
+            <ItemsControl ItemsSource="{Binding Channels}" ItemTemplate="{StaticResource ChannelStrip}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="1" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <ContentControl Grid.Column="1" Content="{Binding Master}" ContentTemplate="{StaticResource ChannelStrip}"
+                            Margin="6,0,0,0" Focusable="False" />
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="4,12,4,0" Height="190">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="200" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="1.6*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Output" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                <ComboBox ItemsSource="{Binding OutputDevices}" SelectedItem="{Binding SelectedOutputDevice}"
+                          DisplayMemberPath="FriendlyName" AutomationProperties.Name="Output device" />
+                <TextBlock Text="Input" Style="{StaticResource Muted}" Margin="0,12,0,4" />
+                <ComboBox ItemsSource="{Binding InputDevices}" SelectedItem="{Binding SelectedInputDevice}"
+                          DisplayMemberPath="FriendlyName" AutomationProperties.Name="Input device" />
+            </StackPanel>
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="Apps playing audio" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Focusable="False">
+                    <Grid>
+                        <TextBlock Text="No app is playing audio on this output." Style="{StaticResource Muted}">
+                            <TextBlock.Visibility>
+                                <Binding Path="RunningApps.Count">
+                                    <Binding.Converter>
+                                        <app:ZeroToVisibleConverter />
+                                    </Binding.Converter>
+                                </Binding>
+                            </TextBlock.Visibility>
+                        </TextBlock>
+                        <ItemsControl ItemsSource="{Binding RunningApps}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="150" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding ProcessName}" TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="{Binding ProcessName}" />
+                                        <ComboBox Grid.Column="1" SelectionChanged="AppChannel_Changed"
+                                                  ItemsSource="{Binding DataContext.Channels, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                  SelectedItem="{Binding Channel, Mode=OneWay}" DisplayMemberPath="Name"
+                                                  AutomationProperties.Name="{Binding ProcessName, StringFormat=Channel for {0}}" />
+                                        <TextBlock Grid.Column="1" Text="Not assigned"
+                                                   IsHitTestVisible="False" VerticalAlignment="Center" Margin="8,0,0,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Channel}" Value="{x:Null}">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <TextBlock Grid.Row="3" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="4,12,4,0"
+                   Text="These are on-screen faders. The SC3's own faders are not read by the PC." />
+    </Grid>
+</Window>
