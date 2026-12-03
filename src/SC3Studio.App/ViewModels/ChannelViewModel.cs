@@ -8,6 +8,7 @@ namespace SC3Studio.App.ViewModels;
 public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
 {
     private static readonly PropertyChangedEventArgs MeterChanged = new(nameof(MeterLevel));
+    private static readonly PropertyChangedEventArgs PeakDbChanged = new(nameof(PeakDb));
     private static readonly PropertyChangedEventArgs PeakChanged = new(nameof(PeakHold));
     private static readonly DataErrorsChangedEventArgs PercentErrorsChanged = new(nameof(VolumePercent));
     private static readonly string[] PercentErrors = ["Enter a volume from 0 to 100."];
@@ -15,8 +16,11 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
 
     private readonly FaderCurve curve;
     private readonly FaderCurveOptions curveOptions;
+    private readonly Action? soloChanged;
     private string name;
     private bool mute;
+    private bool solo;
+    private bool isSoloMuted;
     private double faderPosition;
     private double volume;
     private bool hasErrors;
@@ -28,7 +32,7 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
     private TimeSpan holdUntil;
 
     internal ChannelViewModel(ChannelSettings settings, Action<ChannelViewModel, float?, bool?> writeAudio,
-        Action settingsChanged)
+        Action settingsChanged, Action? soloChanged = null)
     {
         name = settings.Name;
         mute = settings.Mute;
@@ -45,6 +49,7 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
         }
         WriteAudio = writeAudio;
         SettingsChanged = settingsChanged;
+        this.soloChanged = soloChanged;
         FineUpCommand = new RelayCommand(_ => SetVolume(curve.AdjustVolume(volume, 1)));
         FineDownCommand = new RelayCommand(_ => SetVolume(curve.AdjustVolume(volume, -1)));
     }
@@ -78,6 +83,18 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
         }
     }
 
+    public bool Solo
+    {
+        get => solo;
+        set
+        {
+            if (soloChanged is not null && Set(ref solo, value))
+                soloChanged();
+        }
+    }
+
+    public bool IsSoloMuted => isSoloMuted;
+
     public double FaderPosition
     {
         get => faderPosition;
@@ -105,7 +122,9 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
 
     public ICommand FineUpCommand { get; }
     public ICommand FineDownCommand { get; }
+    public double VolumeDb => ToDecibels(volume);
     public float MeterLevel => meterLevel;
+    public double PeakDb => ToDecibels(meterLevel);
     public float PeakHold => peakHold;
     public IReadOnlyList<string> AssignedProcessNames => assignedProcessNames;
     public bool HasErrors => hasErrors;
@@ -116,6 +135,8 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
 
     internal void UpdateAssignments(IReadOnlyList<string> names) =>
         Set(ref assignedProcessNames, names, nameof(AssignedProcessNames));
+
+    internal void UpdateSoloMute(bool value) => Set(ref isSoloMuted, value, nameof(IsSoloMuted));
 
     internal ChannelSettings CaptureSettings() => new(Name, Mute, curveOptions, AssignedProcessNames, HasVolume ? volume : null);
 
@@ -136,6 +157,7 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
         if (volumeChanged)
         {
             Notify(nameof(VolumePercent));
+            Notify(nameof(VolumeDb));
             SettingsChanged();
         }
         return volumeChanged;
@@ -182,8 +204,13 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
         meterLevel = level;
         peakHold = peak;
         if (levelChanged)
+        {
             Notify(MeterChanged);
+            Notify(PeakDbChanged);
+        }
         if (peakChanged)
             Notify(PeakChanged);
     }
+
+    private static double ToDecibels(double scalar) => scalar > 0 ? 20 * Math.Log10(scalar) : -96;
 }

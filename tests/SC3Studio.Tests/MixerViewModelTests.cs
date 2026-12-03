@@ -18,6 +18,7 @@ public sealed class MixerViewModelTests
         AudioDeviceState.Active, AudioRole.None);
     private static readonly AudioSession First = Session("first");
     private static readonly AudioSession Second = Session("second");
+    private static readonly AudioSession OtherSession = Session("other") with { ProcessName = "other" };
 
     [Theory]
     [InlineData(FaderCurveKind.Linear, 0.5)]
@@ -111,6 +112,166 @@ public sealed class MixerViewModelTests
         // An inverse-curve write back would clamp 0.1 to 0.2 and change the other session.
         Assert.Equal(new AudioVolume(0.1f, true), await test.Engine.GetSessionVolumeAsync(First.Id));
         Assert.Equal(new AudioVolume(expectedOtherVolume, false), await test.Engine.GetSessionVolumeAsync(Second.Id));
+    }
+
+    [Fact]
+    public async Task SoloMutesOtherChannelsAndAllowsMultipleSoloedChannels()
+    {
+        await using var test = await MixerTest.StartAsync(SoloSettings());
+        var other = test.Mixer.Channels[1];
+        await test.AddAsync(First);
+        await test.AddAsync(OtherSession);
+
+        test.Ui.Post(() => test.Channel.Solo = true);
+        Assert.False(test.Ui.Read(() => test.Channel.IsSoloMuted));
+        Assert.True(test.Ui.Read(() => other.IsSoloMuted));
+        Assert.False(test.Ui.Read(() => other.Mute));
+        Assert.False((await test.Engine.GetSessionVolumeAsync(First.Id))!.Value.Muted);
+        Assert.True((await test.Engine.GetSessionVolumeAsync(OtherSession.Id))!.Value.Muted);
+
+        test.Ui.Post(() => other.Solo = true);
+        Assert.False(test.Ui.Read(() => other.IsSoloMuted));
+        Assert.False((await test.Engine.GetSessionVolumeAsync(OtherSession.Id))!.Value.Muted);
+
+        test.Ui.Post(() => test.Channel.Solo = false);
+        Assert.True((await test.Engine.GetSessionVolumeAsync(First.Id))!.Value.Muted);
+        test.Ui.Post(() => other.Solo = false);
+        Assert.False(test.Ui.Read(() => test.Channel.IsSoloMuted));
+        Assert.False((await test.Engine.GetSessionVolumeAsync(First.Id))!.Value.Muted);
+        Assert.False((await test.Engine.GetSessionVolumeAsync(OtherSession.Id))!.Value.Muted);
+    }
+
+    [Fact]
+    public async Task SoloPreservesTheChannelsOwnMuteThroughUnsoloAndRestart()
+    {
+        await using var test = await MixerTest.StartAsync(SoloSettings());
+        var other = test.Mixer.Channels[1];
+        await test.AddAsync(OtherSession);
+
+        test.Ui.Post(() =>
+        {
+            other.Mute = true;
+            test.Channel.Solo = true;
+            other.Solo = true;
+        });
+        Assert.True((await test.Engine.GetSessionVolumeAsync(OtherSession.Id))!.Value.Muted);
+        test.Ui.Post(() => other.Solo = false);
+        Assert.True((await test.Engine.GetSessionVolumeAsync(OtherSession.Id))!.Value.Muted);
+        test.Ui.Post(() => test.Channel.Solo = false);
+        Assert.True(test.Ui.Read(() => other.Mute));
+        Assert.True((await test.Engine.GetSessionVolumeAsync(OtherSession.Id))!.Value.Muted);
+
+        test.Ui.Post(() =>
+        {
+            test.Channel.Solo = true;
+            test.Mixer.Dispose();
+        });
+        await using var restarted = await MixerTest.StartAsync(test.Store.Load());
+        Assert.All(restarted.Mixer.Channels, channel => Assert.False(channel.Solo));
+        Assert.True(restarted.Mixer.Channels[1].Mute);
+    }
+
+    [Theory]
+    [InlineData(null, 0.125)]
+    [InlineData(0.5, 0.5)]
+    public async Task SessionsAppearingDuringSoloGetTheEffectiveMute(double? savedVolume, double expectedVolume)
+    {
+        await using var test = await MixerTest.StartAsync(SoloSettings(savedVolume));
+        var other = test.Mixer.Channels[1];
+        test.Ui.Post(() => test.Channel.Solo = true);
+        await test.AddAsync(OtherSession);
+        await test.Until(() => other.VolumePercent == expectedVolume * 100);
+
+        Assert.Equal(new AudioVolume((float)expectedVolume, true), await test.Engine.GetSessionVolumeAsync(OtherSession.Id));
+        Assert.False(test.Ui.Read(() => other.Mute));
+        test.Ui.Post(() => test.Channel.Solo = false);
+        Assert.Equal(new AudioVolume((float)expectedVolume, false), await test.Engine.GetSessionVolumeAsync(OtherSession.Id));
+    }
+
+    [Fact]
+    public async Task ExternalMuteChangesUpdateTheChannelDuringSolo()
+    {
+        await using var test = await MixerTest.StartAsync(SoloSettings());
+        var other = test.Mixer.Channels[1];
+        await test.AddAsync(OtherSession);
+        test.Ui.Post(() =>
+        {
+            other.Mute = true;
+            test.Channel.Solo = true;
+        });
+
+        await test.Engine.SetSessionMuteAsync(OtherSession.Id, false);
+        await test.Until(() => !other.Mute);
+        Assert.True((await test.Engine.GetSessionVolumeAsync(OtherSession.Id))!.Value.Muted);
+
+        test.Ui.Post(() => test.Channel.Solo = false);
+        Assert.False((await test.Engine.GetSessionVolumeAsync(OtherSession.Id))!.Value.Muted);
+    }
+
+    [Fact]
+    public async Task MasterHasNoSoloEffect()
+    {
+        await using var test = await MixerTest.StartAsync(SoloSettings());
+        await test.AddAsync(First);
+        await test.AddAsync(OtherSession);
+
+        test.Ui.Post(() => test.Mixer.Master.Solo = true);
+        Assert.False(test.Ui.Read(() => test.Mixer.Master.Solo));
+        Assert.False(test.Ui.Read(() => test.Mixer.Master.IsSoloMuted));
+        Assert.All(test.Mixer.Channels, channel => Assert.False(test.Ui.Read(() => channel.IsSoloMuted)));
+        Assert.False((await test.Engine.GetSessionVolumeAsync(First.Id))!.Value.Muted);
+        Assert.False((await test.Engine.GetSessionVolumeAsync(OtherSession.Id))!.Value.Muted);
+    }
+
+    [Fact]
+    public async Task UnassignAndDisposeReleaseSoloMute()
+    {
+        await using var test = await MixerTest.StartAsync(SoloSettings());
+        var other = test.Mixer.Channels[1];
+        await test.AddAsync(OtherSession);
+        test.Ui.Post(() => test.Channel.Solo = true);
+        Assert.True((await test.Engine.GetSessionVolumeAsync(OtherSession.Id))!.Value.Muted);
+        test.Ui.Post(() => test.Mixer.UnassignAppCommand.Execute("other"));
+        Assert.False((await test.Engine.GetSessionVolumeAsync(OtherSession.Id))!.Value.Muted);
+
+        test.Ui.Post(() => test.Mixer.AssignAppCommand.Execute(new AppAssignment("other", other)));
+        Assert.True((await test.Engine.GetSessionVolumeAsync(OtherSession.Id))!.Value.Muted);
+        test.Ui.Post(test.Mixer.Dispose);
+        Assert.False((await test.Engine.GetSessionVolumeAsync(OtherSession.Id))!.Value.Muted);
+    }
+
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(0.5, -6.020599913279624)]
+    [InlineData(0, -96)]
+    public async Task VolumeAndMeterExposeDecibelsWithTheirScalarNotifications(double scalar, double expected)
+    {
+        await using var test = await MixerTest.StartAsync(Settings(processes: ["player"]));
+        await test.AddAsync(First);
+        await test.Until(() => test.Channel.VolumePercent == 12.5);
+        await test.Engine.SetPeakAsync(First.Id, 0.25f);
+        await test.AdvanceAsync(100);
+
+        var changes = new List<string?>();
+        test.Ui.Post(() =>
+        {
+            test.Channel.PropertyChanged += (_, change) => changes.Add(change.PropertyName);
+            test.Channel.VolumePercent = scalar * 100;
+            Assert.Equal(expected, test.Channel.VolumeDb, 10);
+            Assert.Contains(nameof(ChannelViewModel.VolumePercent), changes);
+            Assert.Contains(nameof(ChannelViewModel.VolumeDb), changes);
+        });
+
+        await test.Engine.SetPeakAsync(First.Id, (float)scalar);
+        await test.AdvanceAsync(99);
+        Assert.DoesNotContain(nameof(ChannelViewModel.PeakDb), test.Ui.Read(changes.ToArray));
+        await test.AdvanceAsync(1);
+        test.Ui.Post(() =>
+        {
+            Assert.Equal(expected, test.Channel.PeakDb, 10);
+            Assert.Contains(nameof(ChannelViewModel.MeterLevel), changes);
+            Assert.Contains(nameof(ChannelViewModel.PeakDb), changes);
+        });
     }
 
     [Fact]
@@ -343,6 +504,12 @@ public sealed class MixerViewModelTests
 
     private static StudioSettings Settings(FaderCurveOptions? curve = null, IReadOnlyList<string>? processes = null) =>
         new(StudioSettings.CurrentVersion, [new("Original", false, curve ?? new(), processes ?? [])], null, null, 10);
+
+    private static StudioSettings SoloSettings(double? otherVolume = null)
+    {
+        var settings = Settings(processes: ["player"]);
+        return settings with { Channels = [settings.Channels[0], new("Other", false, new(), ["other"], otherVolume)] };
+    }
 
     private sealed class MixerTest : IAsyncDisposable
     {

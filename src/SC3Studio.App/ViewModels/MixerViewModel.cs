@@ -65,7 +65,7 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
         var channels = new List<ChannelViewModel>(settings.Channels.Count);
         foreach (var channelSettings in settings.Channels)
         {
-            var channel = new ChannelViewModel(channelSettings, WriteChannel, SettingsChanged);
+            var channel = new ChannelViewModel(channelSettings, WriteChannel, SettingsChanged, UpdateSolo);
             channel.UpdateAssignments(channelSettings.ProcessNames.Where(name => assignments.TryAdd(name, channel)).ToArray());
             channels.Add(channel);
         }
@@ -179,6 +179,7 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
             ++sessionRevision;
             ++masterVolume.Revision;
             masterVolume = new();
+            RestoreSoloMutes();
             ReplaceSessions([]);
             Master.ResetMeter();
             foreach (var channel in Channels)
@@ -266,7 +267,9 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
             if (!StringComparer.OrdinalIgnoreCase.Equals(entry.ProcessName, processName))
                 continue;
             if (channel is not null)
-                ApplyChannel(id, entry.Volume, channel);
+                ApplyChannel(id, entry.Volume, channel, previous?.IsSoloMuted == true);
+            else if (previous?.IsSoloMuted == true)
+                WriteVolume(entry.Volume, id.EndpointId, id, null, previous.Mute);
             else
                 ++entry.Volume.Revision;
         }
@@ -275,12 +278,32 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
     }
 
     // A channel without a known volume adopts the app's current volume instead of overwriting it.
-    private void ApplyChannel(AudioSessionId id, VolumeTarget target, ChannelViewModel channel)
+    private void ApplyChannel(AudioSessionId id, VolumeTarget target, ChannelViewModel channel, bool replaceSoloMute = false)
     {
-        if (channel.HasVolume)
-            WriteVolume(target, id.EndpointId, id, (float)(channel.VolumePercent / 100), channel.Mute);
-        else
+        float? volume = channel.HasVolume ? (float)(channel.VolumePercent / 100) : null;
+        if (volume is not null || channel.IsSoloMuted || replaceSoloMute)
+            WriteVolume(target, id.EndpointId, id, volume, channel.Mute || channel.IsSoloMuted);
+        if (volume is null)
             ReadVolume(channel, target, id.EndpointId, id);
+    }
+
+    private void UpdateSolo()
+    {
+        bool anySolo = Channels.Any(channel => channel.Solo);
+        foreach (var channel in Channels)
+        {
+            channel.UpdateSoloMute(anySolo && !channel.Solo);
+            WriteChannel(channel, null, channel.Mute);
+        }
+    }
+
+    private void RestoreSoloMutes()
+    {
+        foreach (var (id, entry) in sessions)
+        {
+            if (assignments.GetValueOrDefault(entry.ProcessName) is { IsSoloMuted: true } channel)
+                WriteVolume(entry.Volume, id.EndpointId, id, null, channel.Mute);
+        }
     }
 
     private void WriteChannel(ChannelViewModel channel, float? volume, bool? mute)
@@ -293,10 +316,16 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
                 WriteVolume(masterVolume, device.Id, null, volume, mute);
             return;
         }
+        if (mute is not null && channel.IsSoloMuted)
+            mute = true;
         foreach (var (id, entry) in sessions)
         {
             if (assignments.GetValueOrDefault(entry.ProcessName) == channel)
+            {
                 WriteVolume(entry.Volume, id.EndpointId, id, volume, mute);
+                if (!channel.HasVolume)
+                    ReadVolume(channel, entry.Volume, id.EndpointId, id);
+            }
         }
     }
 
@@ -344,6 +373,9 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
             bool? mute = target.Mute == current.Muted ? null : current.Muted;
             target.Volume = current.Volume;
             target.Mute = current.Muted;
+            // External unmute updates the real mute even while solo keeps the session silent.
+            if (channel.IsSoloMuted && !current.Muted)
+                WriteVolume(target, endpointId, sessionId, null, true);
             channel.ObserveVolume(level, mute);
         });
     }
@@ -452,6 +484,7 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
         if (disposed)
             return;
         disposed = true;
+        RestoreSoloMutes();
         engine.DevicesChanged -= OnDevicesChanged;
         engine.SessionsChanged -= OnSessionsChanged;
         engine.EndpointVolumeChanged -= OnEndpointVolumeChanged;

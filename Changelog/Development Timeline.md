@@ -4,6 +4,7 @@ Newest first. [CHANGELOG.md](../CHANGELOG.md) is the short, user-facing list; th
 
 | Date | What changed | Evidence | Limits |
 | --- | --- | --- | --- |
+| 2026-12-03 · P2-5a | Solo for one channel and dB values for volume and level (`PENDING`) | [P2-5a note](../Verification/P2-5a%20Solo%20and%20dB.md) | 68 tests pass; fake audio only; solo mutes stay if the app is killed |
 | 2026-12-03 · P2-4 | Calm black-and-white mixer window with four switchable themes (`ea2f322`) | [P2-4 note](../Verification/P2-4%20Mixer%20Window.md) | Fake audio only; live meter, wheel, keyboard and real apps not checked |
 | 2026-12-03 · P2-4a | The chosen theme is saved in settings and restored at start (`1e659ee`) | [P2-3 note, P2-4a section](../Verification/P2-3%20Mixer%20View%20Models.md) | 58 tests pass; no visual check |
 | 2026-12-03 · P2-3 | Mixer view models and app start-up; fixed apps jumping to full volume (settings version 2) (`1f76999`) | [P2-3 note](../Verification/P2-3%20Mixer%20View%20Models.md) · [Architecture](../ARCHITECTURE.md) | 56 tests pass; fake audio only, no visible UI |
