@@ -4,7 +4,7 @@
 > Phase 1 (hardware discovery) is done: the SC3's faders and buttons sent no HID reports, and only the pads show up (as audio bursts). Phase 2 builds a software mixer that does not depend on the SC3; its audio engine exists, the mixer screen does not yet. This vault separates what is built from what is verified.
 
 > [!tip] Pick up where you left off
-> [Resume checkpoint](Project/Resume%20Checkpoint.md) · [Work queue](WORK_QUEUE.md) · [Latest verification: P2-5 mixer redesign](Verification/P2-5%20Mixer%20Redesign.md)
+> [Resume checkpoint](Project/Resume%20Checkpoint.md) · [Work queue](WORK_QUEUE.md) · [Latest verification: P5-2 profile picker](Verification/P5-2%20Profile%20Picker.md)
 
 ## Start here
 

@@ -14,3 +14,5 @@
 - Diagnostic tool: `--pad-clips` saves short WAV clips of pad presses for analysis.
 - Every slider can stay on the factory behaviour or take custom control; Mic channel and real Windows dB ranges of the SC3 (0 to +16 dB).
 - Profiles: named snapshots of all mixer settings with five built-in starters (logic only, no window control yet).
+
+- Profiles in the mixer window: pick a profile (Gaming, Discord, Streaming, Recording, Music or your own), see when it has unsaved changes, and save, rename or delete your own; switching asks before discarding changes. Checked with fake audio only.

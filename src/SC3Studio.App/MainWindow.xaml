@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:app="clr-namespace:SC3Studio.App"
-        Title="SC3 Studio" Width="1060" Height="860" MinWidth="620" MinHeight="820"
+        Title="SC3 Studio" Width="1060" Height="900" MinWidth="620" MinHeight="880"
         Background="{DynamicResource BaseBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True" TextOptions.TextRenderingMode="Grayscale">
     <Window.Resources>
@@ -264,17 +264,85 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid Margin="4,0,4,16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="130" />
-            </Grid.ColumnDefinitions>
-            <app:SpacedLabel Caption="SC3 Studio" FontSize="12" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
-            <app:SpacedLabel Grid.Column="1" Caption="Theme" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <ComboBox Grid.Column="2" ItemsSource="{Binding ThemeNames}" SelectedItem="{Binding Theme}"
-                      AutomationProperties.Name="Theme" />
-        </Grid>
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+            <Grid Margin="4,0,4,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="130" />
+                </Grid.ColumnDefinitions>
+                <app:SpacedLabel Caption="SC3 Studio" FontSize="12" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                <app:SpacedLabel Grid.Column="1" Caption="Theme" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <ComboBox Grid.Column="2" ItemsSource="{Binding ThemeNames}" SelectedItem="{Binding Theme}"
+                          AutomationProperties.Name="Theme" />
+            </Grid>
+
+            <!-- Profile selector: preset-style recessed display with previous / next keys. -->
+            <Grid Margin="4,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" MinWidth="110" MaxWidth="220" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <app:SpacedLabel Caption="Profile" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <Button Grid.Column="1" Content="‹" FontSize="15" Click="ProfileStep" CommandParameter="-1" Margin="0,0,4,0"
+                        ToolTip="Previous profile" AutomationProperties.Name="Previous profile" />
+                <ComboBox x:Name="ProfileBox" Grid.Column="2" ItemsSource="{Binding Profiles}"
+                          SelectedItem="{Binding ActiveProfile, Mode=OneWay}" SelectionChanged="Profile_Selected"
+                          FontWeight="SemiBold" AutomationProperties.Name="Profile" />
+                <Button Grid.Column="3" Content="›" FontSize="15" Click="ProfileStep" CommandParameter="1" Margin="4,0,0,0"
+                        ToolTip="Next profile" AutomationProperties.Name="Next profile" />
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center"
+                            ToolTip="This profile has unsaved changes" AutomationProperties.Name="Profile has unsaved changes"
+                            Visibility="{Binding IsProfileModified, Converter={StaticResource Visible}}">
+                    <Grid Width="12" Height="12" Margin="0,0,3,0">
+                        <Ellipse Fill="{DynamicResource AccentGlowBrush}" />
+                        <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentBrush}" />
+                    </Grid>
+                    <app:SpacedLabel Caption="Modified" />
+                </StackPanel>
+                <StackPanel Grid.Column="6" Orientation="Horizontal">
+                    <Button Content="SAVE" Padding="8,0" Margin="0,0,4,0" Command="{Binding SaveProfileCommand}"
+                            ToolTip="Save the current state into this profile" AutomationProperties.Name="Save profile" />
+                    <Button Content="SAVE AS" Padding="8,0" Margin="0,0,4,0" Click="SaveAs_Click"
+                            ToolTip="Save the current state as a new profile" AutomationProperties.Name="Save profile as" />
+                    <Button x:Name="RenameKey" Content="RENAME" Padding="8,0" Margin="0,0,4,0" Click="Rename_Click"
+                            ToolTip="Rename this profile (your own profiles only)" AutomationProperties.Name="Rename profile" />
+                    <Button x:Name="DeleteKey" Content="DELETE" Padding="8,0" Click="Delete_Click"
+                            ToolTip="Delete this profile (your own profiles only)" AutomationProperties.Name="Delete profile" />
+                </StackPanel>
+            </Grid>
+
+            <!-- One inline prompt for: unsaved changes on switch, new or renamed name, delete. -->
+            <Grid x:Name="PromptBar" Margin="4,12,4,0" Visibility="Collapsed" PreviewKeyDown="Prompt_KeyDown">
+                <Border CornerRadius="4" Background="{DynamicResource RecessedBrush}"
+                        BorderBrush="{DynamicResource RecessedEdgeBrush}" BorderThickness="1" />
+                <Border CornerRadius="4,4,0,0" Height="10" VerticalAlignment="Top" Margin="1,1,1,0"
+                        Background="{DynamicResource RecessedShadeBrush}" />
+                <Grid Margin="12,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="PromptText" Style="{StaticResource Note}" TextWrapping="Wrap" VerticalAlignment="Center"
+                               Margin="0,0,12,0" />
+                    <TextBox x:Name="NameBox" MaxWidth="260" HorizontalAlignment="Left" TextAlignment="Left" FontFamily="Segoe UI"
+                             MaxLength="40" TextChanged="NameBox_TextChanged" KeyDown="NameBox_KeyDown"
+                             AutomationProperties.Name="Profile name" Visibility="Collapsed" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button x:Name="PromptPrimary" Padding="10,0" Margin="0,0,4,0" Click="PromptPrimary_Click" />
+                        <Button x:Name="PromptSecondary" Content="DISCARD" Padding="10,0" Margin="0,0,4,0" Click="PromptSecondary_Click"
+                                AutomationProperties.Name="Discard changes and switch" />
+                        <Button x:Name="PromptCancel" Content="CANCEL" Padding="10,0" Click="PromptCancel_Click"
+                                AutomationProperties.Name="Cancel" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </StackPanel>
 
         <!-- Input | app channels | master, separated by engraved seams. -->
         <Grid Grid.Row="1">
