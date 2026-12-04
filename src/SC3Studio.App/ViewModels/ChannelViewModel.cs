@@ -15,8 +15,8 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
     private static readonly string[] PercentErrors = ["Enter a volume from 0 to 100."];
     private static readonly TimeSpan PeakDuration = TimeSpan.FromSeconds(1.5);
 
-    private readonly FaderCurve curve;
-    private readonly FaderCurveOptions curveOptions;
+    private FaderCurve curve;
+    private FaderCurveOptions curveOptions;
     private readonly bool endpoint;
     private readonly Action? soloChanged;
     private readonly Action<ChannelViewModel> modeChanged;
@@ -41,7 +41,7 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
 
     internal ChannelViewModel(ChannelSettings settings, Action<ChannelViewModel, float?, bool?> writeAudio,
         Action settingsChanged, Action<ChannelViewModel> modeChanged, Action<ChannelViewModel> baseDbChanged,
-        Action? soloChanged = null, Action<ChannelViewModel, float>? writeEndpointDb = null)
+        Action observeSettingsChanged, Action? soloChanged = null, Action<ChannelViewModel, float>? writeEndpointDb = null)
     {
         name = settings.Name;
         mode = settings.Mode;
@@ -64,6 +64,7 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
         }
         WriteAudio = writeAudio;
         SettingsChanged = settingsChanged;
+        ObserveSettingsChanged = observeSettingsChanged;
         this.soloChanged = soloChanged;
         FineUpCommand = new RelayCommand(_ => SetVolume(curve.AdjustVolume(volume, 1)));
         FineDownCommand = new RelayCommand(_ => SetVolume(curve.AdjustVolume(volume, -1)));
@@ -75,6 +76,7 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
     private Action<ChannelViewModel, float?, bool?> WriteAudio { get; }
     private Action<ChannelViewModel, float>? WriteEndpointDb { get; }
     private Action SettingsChanged { get; }
+    private Action ObserveSettingsChanged { get; }
 
     public string Name
     {
@@ -91,18 +93,21 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
         get => mode;
         set
         {
-            if (!Enum.IsDefined(value) || !Set(ref mode, value))
+            if (!Enum.IsDefined(value) || !UpdateMode(value))
                 return;
-            if (!IsCustom)
-            {
-                Set(ref solo, false, nameof(Solo));
-                UpdateSoloMute(false);
-                UpdatePercentError(false);
-            }
-            Notify(nameof(IsCustom));
             modeChanged(this);
             SettingsChanged();
         }
+    }
+
+    private bool UpdateMode(ChannelMode value)
+    {
+        if (!Set(ref mode, value, nameof(Mode)))
+            return false;
+        if (!IsCustom)
+            ResetTransientSettings();
+        Notify(nameof(IsCustom));
+        return true;
     }
 
     public bool IsCustom => Mode == ChannelMode.Custom;
@@ -221,7 +226,10 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
                 }
                 float snapped = range.Snap(value);
                 if (Set(ref endpointDb, (double)snapped))
+                {
                     WriteEndpointDb!(this, snapped);
+                    SettingsChanged();
+                }
                 else if (value != snapped)
                     Notify();
             }
@@ -246,6 +254,36 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
 
     internal void UpdateSoloMute(bool value) => Set(ref isSoloMuted, value, nameof(IsSoloMuted));
 
+    private void ResetTransientSettings()
+    {
+        Set(ref solo, false, nameof(Solo));
+        UpdateSoloMute(false);
+        UpdatePercentError(false);
+    }
+
+    internal void ApplySettings(ChannelSettings settings)
+    {
+        curveOptions = settings.Curve;
+        curve = new(curveOptions);
+        Set(ref name, settings.Name, nameof(Name));
+        UpdateMode(settings.Mode);
+        ResetTransientSettings();
+        Set(ref baseDb, settings.BaseDb, nameof(BaseDb));
+        if (IsCustom)
+            Set(ref mute, settings.Mute, nameof(Mute));
+
+        if (IsCustom && settings.Volume is { } saved)
+        {
+            double level = curve.AdjustVolume(saved, 0);
+            UpdateVolume(level, curve.ToPosition(level));
+        }
+        else
+        {
+            HasVolume = false;
+            Set(ref faderPosition, curve.ToPosition(volume), nameof(FaderPosition));
+        }
+    }
+
     internal ChannelSettings CaptureSettings() => new(Name, Mute, curveOptions, AssignedProcessNames, HasVolume ? volume : null)
     {
         Mode = Mode,
@@ -263,7 +301,10 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
     private void SetLocalVolume(double value, double position)
     {
         if (IsCustom && UpdateVolume(value, position))
+        {
             WriteAudio(this, (float)value, null);
+            SettingsChanged();
+        }
     }
 
     private bool UpdateVolume(double value, double position)
@@ -276,20 +317,17 @@ public sealed class ChannelViewModel : ObservableObject, INotifyDataErrorInfo
         {
             Notify(nameof(VolumePercent));
             if (!endpoint)
-            {
                 Notify(nameof(VolumeDb));
-                SettingsChanged();
-            }
         }
         return volumeChanged;
     }
 
     internal void ObserveVolume(float? level, bool? muted)
     {
-        if (level is { } value)
-            UpdateVolume(value, curve.ToPosition(value));
+        if (level is { } value && UpdateVolume(value, curve.ToPosition(value)) && !endpoint)
+            ObserveSettingsChanged();
         if (muted is { } currentMute && Set(ref mute, currentMute, nameof(Mute)) && !endpoint)
-            SettingsChanged();
+            ObserveSettingsChanged();
     }
 
     internal void UpdateEndpointRange(EndpointDbRange? range)

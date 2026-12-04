@@ -712,6 +712,140 @@ public sealed class MixerViewModelTests
     }
 
     [Fact]
+    public async Task SwitchingProfilesAppliesAssignmentsAndKeepsDefaultVolumesAndMutes()
+    {
+        var settings = Settings(processes: ["other"], mode: ChannelMode.Default);
+        var original = settings.CaptureProfile("Original");
+        var curve = new FaderCurveOptions(MinVolume: 0.1, MaxVolume: 0.9);
+        var follow = original with
+        {
+            Name = "Follow",
+            Channels = [original.Channels[0] with { Name = "Player", Curve = curve, ProcessNames = ["PLAYER"], Volume = 0.75, Mute = true }],
+            Master = original.Master with { Name = "Output", Volume = 0.75, Mute = true },
+            Mic = original.Mic with { Name = "Input", Volume = 0.75, Mute = false }
+        };
+        var custom = follow with
+        {
+            Name = "Custom",
+            Channels = [follow.Channels[0] with { Mode = ChannelMode.Custom }],
+            Master = follow.Master with { Mode = ChannelMode.Custom },
+            Mic = follow.Mic with { Mode = ChannelMode.Custom }
+        };
+        await using var test = await MixerTest.StartAsync(settings with
+        {
+            Profiles = [original, follow, custom], ActiveProfile = follow.Name
+        }, First);
+        await test.Until(() => test.Mixer.RunningApps.Count == 1 && test.Mixer.Master.VolumePercent == 50);
+        Assert.Equal("Follow", test.Mixer.ActiveProfile);
+        Assert.Equal("Original", test.Channel.Name);
+        Assert.Null(test.Mixer.RunningApps[0].Channel);
+
+        test.Ui.Post(() => test.Mixer.ActiveProfile = "Original");
+        test.Ui.Post(() => test.Mixer.ActiveProfile = "Follow");
+        await test.Until(() => test.Channel.VolumePercent == 12.5);
+        Assert.Equal("Player", test.Channel.Name);
+        Assert.Equal("Output", test.Mixer.Master.Name);
+        Assert.Equal("Input", test.Mixer.Mic.Name);
+        Assert.Same(test.Channel, test.Mixer.RunningApps[0].Channel);
+        Assert.Equal(new FaderCurve(curve).ToPosition(0.125), test.Channel.FaderPosition);
+        Assert.Equal(new AudioVolume(0.125f, false), await test.Engine.GetSessionVolumeAsync(First.Id));
+        Assert.Equal(new AudioVolume(0.5f, false), await test.Engine.GetEndpointVolumeAsync(Speakers.Id));
+        Assert.Equal(new AudioVolume(0.625f, true), await test.Engine.GetEndpointVolumeAsync(Mic.Id));
+        Assert.False(test.Mixer.IsProfileModified);
+
+        test.Ui.Post(() => test.Mixer.ActiveProfile = "Custom");
+        Assert.True(test.Channel.IsCustom);
+        Assert.Equal(new AudioVolume(0.75f, true), await test.Engine.GetSessionVolumeAsync(First.Id));
+        Assert.Equal(new AudioVolume(0.75f, true), await test.Engine.GetEndpointVolumeAsync(Speakers.Id));
+        Assert.Equal(new AudioVolume(0.75f, false), await test.Engine.GetEndpointVolumeAsync(Mic.Id));
+        Assert.False(test.Mixer.IsProfileModified);
+    }
+
+    [Fact]
+    public async Task SwitchingProfilesAppliesExplicitDefaultBaseLevels()
+    {
+        var settings = Settings(processes: ["player"], mode: ChannelMode.Default);
+        var original = settings.CaptureProfile("Original");
+        var based = original with
+        {
+            Name = "Based",
+            Channels = [original.Channels[0] with { BaseDb = -20 }],
+            Master = original.Master with { BaseDb = -20 },
+            Mic = original.Mic with { BaseDb = -20 }
+        };
+        await using var test = await MixerTest.StartAsync(settings with
+        {
+            Profiles = [original, based], ActiveProfile = original.Name
+        }, First, new(-60, 0, 1));
+        await test.Until(() => test.Channel.VolumePercent == 12.5);
+
+        test.Ui.Post(() => test.Mixer.ActiveProfile = "Based");
+        await test.Until(() => test.Mixer.Master.VolumeDb == -20 && test.Mixer.Mic.VolumeDb == -20);
+        Assert.Equal(new AudioVolume(0.1f, false), await test.Engine.GetSessionVolumeAsync(First.Id));
+        Assert.False(test.Mixer.IsProfileModified);
+    }
+
+    [Fact]
+    public async Task ProfileCommandsProtectBuiltInsAndKeepEditsSeparateUntilSaved()
+    {
+        await using var test = await MixerTest.StartAsync(StudioSettings.CreateDefaults());
+        var mixer = test.Mixer;
+        var channel = test.Channel;
+        test.Ui.Post(() =>
+        {
+            Assert.False(mixer.DeleteProfileCommand.CanExecute(null));
+            Assert.False(mixer.RenameProfileCommand.CanExecute("Renamed"));
+            Assert.False(mixer.SaveProfileAsCommand.CanExecute(" gaming "));
+            Assert.False(mixer.SaveProfileAsCommand.CanExecute(" "));
+            mixer.DeleteProfileCommand.Execute(null);
+            mixer.RenameProfileCommand.Execute("Renamed");
+            channel.Name = "Saved Gaming";
+            Assert.True(mixer.IsProfileModified);
+            mixer.SaveProfileCommand.Execute(null);
+            Assert.False(mixer.IsProfileModified);
+            channel.Name = "Custom Channel";
+            mixer.SaveProfileAsCommand.Execute(" My Mix ");
+            Assert.Equal("My Mix", mixer.ActiveProfile);
+            Assert.False(mixer.IsProfileModified);
+            mixer.AssignAppCommand.Execute(new AppAssignment("player", channel));
+            mixer.Mic.Name = "Edited Mic";
+            mixer.Theme = "Light";
+            Assert.True(mixer.IsProfileModified);
+            Assert.False(mixer.RenameProfileCommand.CanExecute("Discord"));
+            mixer.RenameProfileCommand.Execute("My Renamed Mix");
+            Assert.Equal("My Renamed Mix", mixer.ActiveProfile);
+            Assert.True(mixer.IsProfileModified);
+        });
+        await test.AdvanceAsync(1000);
+        var saved = test.Store.Load();
+        Assert.True(saved.IsProfileModified);
+        Assert.Equal("My Renamed Mix", saved.ActiveProfile);
+        Assert.Equal("Edited Mic", saved.Mic.Name);
+        Assert.Equal("Mic", saved.Profiles[^1].Mic.Name);
+        Assert.Equal("Custom Channel", saved.Profiles[^1].Channels[0].Name);
+        Assert.DoesNotContain("player", saved.Profiles[^1].Channels[0].ProcessNames);
+        Assert.Equal("Saved Gaming", saved.Profiles[0].Channels[0].Name);
+
+        test.Ui.Post(() =>
+        {
+            mixer.ActiveProfile = "Gaming";
+            Assert.Equal("Saved Gaming", channel.Name);
+            Assert.False(mixer.IsProfileModified);
+            mixer.ActiveProfile = "My Renamed Mix";
+            Assert.Equal("Custom Channel", channel.Name);
+            Assert.Equal("Mic", mixer.Mic.Name);
+            Assert.True(mixer.DeleteProfileCommand.CanExecute(null));
+            mixer.DeleteProfileCommand.Execute(null);
+            Assert.Equal("Gaming", mixer.ActiveProfile);
+            Assert.Equal("Saved Gaming", channel.Name);
+            Assert.Equal(["Gaming", "Discord", "Streaming", "Recording", "Music"], mixer.Profiles);
+        });
+        await test.AdvanceAsync(1000);
+        Assert.Equal("Gaming", test.Store.Load().ActiveProfile);
+        Assert.Equal(5, test.Store.Load().Profiles.Count);
+    }
+
+    [Fact]
     public async Task ThemeChangeNotifiesAndSavesAfterDebounce()
     {
         await using var test = await MixerTest.StartAsync();

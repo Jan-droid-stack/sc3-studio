@@ -47,6 +47,10 @@ On-screen volume edits fan out to assigned sessions. A channel with a known volu
 
 Engine notifications post to the UI dispatcher. The UI consumes the latest pending sample at the configured engine meter rate, using the loudest assigned session per channel. Peaks hold for 1.5 seconds before falling. Settings edits save after one second of inactivity, and shutdown flushes pending edits before disposing the audio worker and logger.
 
+## Profiles
+
+Settings version 5 stores named snapshots of all app channels, Master and Mic alongside the live mixer settings. Fresh settings start with five identical built-in snapshots, and older files get one snapshot named Default. The mixer starts from its live settings and remembers the active profile name. An explicit switch replaces unsaved edits and follows the channel's Default or Custom audio rules. Mixer edits mark the profile as modified until saved or replaced. Custom profiles can be renamed or deleted while at least one profile remains.
+
 ## Rules
 
 - Hardware, audio and UI live in separate projects.

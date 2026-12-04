@@ -21,6 +21,15 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal("Dark", settings.Theme);
         Assert.Null(settings.OutputDeviceId);
         Assert.Null(settings.InputDeviceId);
+        Assert.Equal(["Gaming", "Discord", "Streaming", "Recording", "Music"], settings.Profiles.Select(profile => profile.Name));
+        Assert.Equal("Gaming", settings.ActiveProfile);
+        Assert.All(settings.Profiles, profile =>
+        {
+            Assert.True(profile.IsBuiltIn);
+            Assert.Equal(settings.Channels, profile.Channels);
+            Assert.Equal(settings.Master, profile.Master);
+            Assert.Equal(settings.Mic, profile.Mic);
+        });
         Assert.False(File.Exists(SettingsPath));
     }
 
@@ -95,13 +104,22 @@ public sealed class SettingsStoreTests : IDisposable
         var old = store.Load();
         Assert.Null(old.Channels[0].BaseDb);
         Assert.Null(old.Master.BaseDb);
+        Assert.Null(Assert.Single(old.Profiles).Master.BaseDb);
 
         File.WriteAllText(SettingsPath, "{\"version\":4," + body + "}");
         var current = store.Load();
         Assert.Equal(0, current.Channels[0].BaseDb);
         Assert.Equal(0, current.Master.BaseDb);
+        var profile = Assert.Single(current.Profiles);
+        Assert.Equal("Default", profile.Name);
+        Assert.Equal(profile.Name, current.ActiveProfile);
+        Assert.Equal(current.Channels, profile.Channels);
+        Assert.Equal(current.Master, profile.Master);
+        Assert.Equal(current.Mic, profile.Mic);
         store.Save(current);
-        Assert.Equal(0, store.Load().Master.BaseDb);
+        var reloaded = store.Load();
+        Assert.Equal(0, reloaded.Master.BaseDb);
+        Assert.Equal(0, Assert.Single(reloaded.Profiles).Master.BaseDb);
     }
 
     [Fact]

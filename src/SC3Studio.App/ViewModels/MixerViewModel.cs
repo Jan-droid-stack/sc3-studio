@@ -24,6 +24,9 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
     private readonly int meterRateHz;
     private readonly ITimer saveTimer;
     private readonly Action publishMeters;
+    private readonly List<ProfileSettings> profiles;
+    private int activeProfileIndex;
+    private bool isProfileModified;
     private readonly Dictionary<string, ChannelViewModel> assignments = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<AudioSessionId, SessionEntry> sessions = new();
     private IReadOnlyList<AudioSessionGroup> groups = [];
@@ -55,6 +58,9 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
         meterRateHz = settings.MeterRateHz;
         preferredOutputId = settings.OutputDeviceId;
         preferredInputId = settings.InputDeviceId;
+        profiles = settings.Profiles.Count == 0 ? [settings.CaptureProfile("Default")] : [.. settings.Profiles];
+        activeProfileIndex = Math.Max(0, FindProfile(settings.ActiveProfile));
+        isProfileModified = settings.IsProfileModified;
         if (ThemeNames.Contains(settings.Theme))
             theme = settings.Theme;
         else
@@ -66,14 +72,16 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
         var channels = new List<ChannelViewModel>(settings.Channels.Count);
         foreach (var channelSettings in settings.Channels)
         {
-            var channel = new ChannelViewModel(channelSettings, WriteChannel, SettingsChanged, ChannelModeChanged,
-                ApplyBaseDb, UpdateSolo);
+            var channel = new ChannelViewModel(channelSettings, WriteChannel, ProfileChanged, ChannelModeChanged,
+                ApplyBaseDb, SettingsChanged, UpdateSolo);
             channel.UpdateAssignments(channelSettings.ProcessNames.Where(name => assignments.TryAdd(name, channel)).ToArray());
             channels.Add(channel);
         }
         Channels = channels.AsReadOnly();
-        Master = new(settings.Master, WriteChannel, SettingsChanged, ChannelModeChanged, ApplyBaseDb, writeEndpointDb: WriteEndpointDb);
-        Mic = new(settings.Mic, WriteChannel, SettingsChanged, ChannelModeChanged, ApplyBaseDb, writeEndpointDb: WriteEndpointDb);
+        Master = new(settings.Master, WriteChannel, ProfileChanged, ChannelModeChanged, ApplyBaseDb, SettingsChanged,
+            writeEndpointDb: WriteEndpointDb);
+        Mic = new(settings.Mic, WriteChannel, ProfileChanged, ChannelModeChanged, ApplyBaseDb, SettingsChanged,
+            writeEndpointDb: WriteEndpointDb);
         AssignAppCommand = new RelayCommand(parameter =>
         {
             var assignment = (AppAssignment)parameter!;
@@ -82,6 +90,13 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
             !string.IsNullOrWhiteSpace(assignment.ProcessName) && Channels.Contains(assignment.Channel));
         UnassignAppCommand = new RelayCommand(parameter => Assign((string)parameter!, null),
             parameter => parameter is string processName && assignments.ContainsKey(processName));
+        SaveProfileCommand = new RelayCommand(_ => SaveProfile(), _ => !disposed);
+        SaveProfileAsCommand = new RelayCommand(parameter => SaveProfileAs(((string)parameter!).Trim()),
+            parameter => CanUseProfileName(parameter));
+        DeleteProfileCommand = new RelayCommand(_ => DeleteProfile(),
+            _ => !disposed && profiles.Count > 1 && !profiles[activeProfileIndex].IsBuiltIn);
+        RenameProfileCommand = new RelayCommand(parameter => RenameProfile(((string)parameter!).Trim()),
+            parameter => !profiles[activeProfileIndex].IsBuiltIn && CanUseProfileName(parameter, activeProfileIndex));
 
         publishMeters = PublishMeters;
         saveTimer = this.clock.CreateTimer(_ => Post(SaveIfDue), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -102,6 +117,116 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
     public IReadOnlyList<RunningApp> RunningApps => runningApps;
     public ICommand AssignAppCommand { get; }
     public ICommand UnassignAppCommand { get; }
+    public ICommand SaveProfileCommand { get; }
+    public ICommand SaveProfileAsCommand { get; }
+    public ICommand DeleteProfileCommand { get; }
+    public ICommand RenameProfileCommand { get; }
+    public IReadOnlyList<string> Profiles => profiles.Select(profile => profile.Name).ToList().AsReadOnly();
+    public bool IsProfileModified => isProfileModified;
+
+    public string ActiveProfile
+    {
+        get => profiles[activeProfileIndex].Name;
+        set
+        {
+            int index = FindProfile(value);
+            if (!disposed && index >= 0 && index != activeProfileIndex)
+                SwitchProfile(index);
+        }
+    }
+
+    private int FindProfile(string? name) =>
+        profiles.FindIndex(profile => StringComparer.OrdinalIgnoreCase.Equals(profile.Name, name));
+
+    private bool CanUseProfileName(object? parameter, int exceptIndex = -1)
+    {
+        if (disposed || parameter is not string name || string.IsNullOrWhiteSpace(name))
+            return false;
+        int index = FindProfile(name.Trim());
+        return index == -1 || index == exceptIndex;
+    }
+
+    private ProfileSettings CaptureProfile(string name, bool isBuiltIn = false) => new(name,
+        Channels.Select(channel => channel.CaptureSettings()).ToArray(), Master.CaptureSettings(), Mic.CaptureSettings(), isBuiltIn);
+
+    private void SaveProfile()
+    {
+        profiles[activeProfileIndex] = CaptureProfile(ActiveProfile, profiles[activeProfileIndex].IsBuiltIn);
+        Set(ref isProfileModified, false, nameof(IsProfileModified));
+        SettingsChanged();
+    }
+
+    private void SaveProfileAs(string name)
+    {
+        profiles.Add(CaptureProfile(name));
+        activeProfileIndex = profiles.Count - 1;
+        Set(ref isProfileModified, false, nameof(IsProfileModified));
+        ProfileSelectionChanged(namesChanged: true);
+    }
+
+    private void DeleteProfile()
+    {
+        profiles.RemoveAt(activeProfileIndex);
+        SwitchProfile(0, namesChanged: true);
+    }
+
+    private void RenameProfile(string name)
+    {
+        profiles[activeProfileIndex] = profiles[activeProfileIndex] with { Name = name };
+        ProfileSelectionChanged(namesChanged: true);
+    }
+
+    private void SwitchProfile(int index, bool namesChanged = false)
+    {
+        activeProfileIndex = index;
+        var profile = profiles[index];
+        RestoreSoloMutes();
+        assignments.Clear();
+        for (int i = 0; i < Channels.Count; i++)
+        {
+            var channel = Channels[i];
+            var settings = profile.Channels[i];
+            channel.ApplySettings(settings);
+            channel.UpdateAssignments(settings.ProcessNames.Where(name => assignments.TryAdd(name, channel)).ToArray());
+        }
+        foreach (var (id, entry) in sessions)
+        {
+            // Supersede reads from the old assignment, even if the session is now unassigned.
+            entry.Volume.Revision++;
+            entry.Volume.Volume = null;
+            entry.Volume.Mute = null;
+            if (assignments.TryGetValue(entry.ProcessName, out var channel))
+                ApplyChannel(id, entry.Volume, channel, forceMute: true);
+        }
+        ApplyEndpointProfile(Master, profile.Master, masterVolume, selectedOutputDevice);
+        ApplyEndpointProfile(Mic, profile.Mic, micVolume, selectedInputDevice);
+        UpdateRunningApps();
+        Set(ref isProfileModified, false, nameof(IsProfileModified));
+        ProfileSelectionChanged(namesChanged);
+    }
+
+    private void ApplyEndpointProfile(ChannelViewModel channel, ChannelSettings settings, VolumeTarget target, AudioDevice? device)
+    {
+        channel.ApplySettings(settings);
+        channel.UpdateAssignments(settings.ProcessNames);
+        target.PendingBaseDb = channel.IsCustom ? null : channel.BaseDb;
+        if (device is null)
+            return;
+        if (channel.IsCustom)
+            WriteChannel(channel, channel.HasVolume ? (float)(channel.VolumePercent / 100) : null, channel.Mute);
+        else
+            ReadEndpointVolume(channel, device.Id, target);
+    }
+
+    private void ProfileSelectionChanged(bool namesChanged)
+    {
+        if (namesChanged)
+            Notify(nameof(Profiles));
+        Notify(nameof(ActiveProfile));
+        CommandManager.InvalidateRequerySuggested();
+        SettingsChanged();
+    }
+
     public IReadOnlyList<string> ThemeNames { get; } = Array.AsReadOnly(new[] { "Dark", "Light", "Graphite", "Paper" });
 
     public string Theme
@@ -298,11 +423,11 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
                 ++entry.Volume.Revision;
         }
         UpdateRunningApps();
-        SettingsChanged();
+        ProfileChanged();
     }
 
     // A channel without a known volume adopts the app's current volume instead of overwriting it.
-    private void ApplyChannel(AudioSessionId id, VolumeTarget target, ChannelViewModel channel, bool replaceSoloMute = false)
+    private void ApplyChannel(AudioSessionId id, VolumeTarget target, ChannelViewModel channel, bool forceMute = false)
     {
         if (!channel.IsCustom)
         {
@@ -313,7 +438,7 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
             return;
         }
         float? volume = channel.HasVolume ? (float)(channel.VolumePercent / 100) : null;
-        if (volume is not null || channel.IsSoloMuted || replaceSoloMute)
+        if (volume is not null || channel.IsSoloMuted || forceMute)
             WriteVolume(target, id.EndpointId, id, volume, channel.Mute || channel.IsSoloMuted);
         if (volume is null)
             ReadVolume(channel, target, id.EndpointId, id);
@@ -570,6 +695,13 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
             action();
     });
 
+    private void ProfileChanged()
+    {
+        if (!disposed)
+            Set(ref isProfileModified, true, nameof(IsProfileModified));
+        SettingsChanged();
+    }
+
     private void SettingsChanged()
     {
         if (disposed)
@@ -600,7 +732,10 @@ public sealed class MixerViewModel : ObservableObject, IDisposable
             {
                 Theme = Theme,
                 Master = Master.CaptureSettings(),
-                Mic = Mic.CaptureSettings()
+                Mic = Mic.CaptureSettings(),
+                Profiles = profiles.ToArray(),
+                ActiveProfile = ActiveProfile,
+                IsProfileModified = IsProfileModified
             });
             saveDue = null;
         }

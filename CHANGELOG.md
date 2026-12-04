@@ -13,3 +13,4 @@
 - Mixer modes on screen: each strip, including a new Mic strip, switches between Default (follows Windows, with an optional base level in dB) and Custom (SC3 Studio sets the volume). Checked with fake audio only.
 - Diagnostic tool: `--pad-clips` saves short WAV clips of pad presses for analysis.
 - Every slider can stay on the factory behaviour or take custom control; Mic channel and real Windows dB ranges of the SC3 (0 to +16 dB).
+- Profiles: named snapshots of all mixer settings with five built-in starters (logic only, no window control yet).

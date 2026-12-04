@@ -11,6 +11,9 @@ public sealed record ChannelSettings(
     public double? BaseDb { get; init; }
 }
 
+public sealed record ProfileSettings(string Name, IReadOnlyList<ChannelSettings> Channels,
+    ChannelSettings Master, ChannelSettings Mic, bool IsBuiltIn = false);
+
 public sealed record StudioSettings(
     int Version,
     IReadOnlyList<ChannelSettings> Channels,
@@ -18,19 +21,39 @@ public sealed record StudioSettings(
     string? InputDeviceId,
     int MeterRateHz)
 {
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
     internal const int OldestVersion = 1;
 
     public string Theme { get; init; } = "Dark";
     public ChannelSettings Master { get; init; } = new("Master", false, new(), []);
     public ChannelSettings Mic { get; init; } = new("Mic", false, new(), []);
+    public IReadOnlyList<ProfileSettings> Profiles { get; init; } = [];
+    public string? ActiveProfile { get; init; }
+    public bool IsProfileModified { get; init; }
 
-    public static StudioSettings CreateDefaults() => new(CurrentVersion, [
-        new("Game", false, new(), ["FortniteClient-Win64-Shipping"]),
-        new("Chat", false, new(), ["Discord"]),
-        new("Music", false, new(), ["Spotify"]),
-        new("Browser", false, new(), ["chrome", "firefox", "msedge"])
-    ], null, null, 30);
+    public static StudioSettings CreateDefaults()
+    {
+        var settings = new StudioSettings(CurrentVersion, [
+            new("Game", false, new(), ["FortniteClient-Win64-Shipping"]),
+            new("Chat", false, new(), ["Discord"]),
+            new("Music", false, new(), ["Spotify"]),
+            new("Browser", false, new(), ["chrome", "firefox", "msedge"])
+        ], null, null, 30);
+        string[] names = ["Gaming", "Discord", "Streaming", "Recording", "Music"];
+        return settings with
+        {
+            Profiles = names.Select(name => settings.CaptureProfile(name) with { IsBuiltIn = true }).ToArray(),
+            ActiveProfile = names[0]
+        };
+    }
+
+    public ProfileSettings CaptureProfile(string name) => new(name, Channels.ToArray(), Master, Mic);
+
+    internal StudioSettings WithLegacyProfile() => this with
+    {
+        Profiles = [CaptureProfile("Default")],
+        ActiveProfile = "Default"
+    };
 
     internal void Validate()
     {
@@ -42,6 +65,24 @@ public sealed record StudioSettings(
             ValidateChannel(channel, endpoint: false);
         ValidateChannel(Master, endpoint: true);
         ValidateChannel(Mic, endpoint: true);
+        if (Version < 5)
+            return;
+
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (Profiles is null || Profiles.Count == 0)
+            throw new ArgumentException("Settings need at least one profile.", nameof(Profiles));
+        foreach (var profile in Profiles)
+        {
+            if (profile is null || string.IsNullOrWhiteSpace(profile.Name) || !names.Add(profile.Name) ||
+                profile.Channels?.Count != Channels.Count)
+                throw new ArgumentException("Profiles need unique names and matching channel counts.", nameof(Profiles));
+            foreach (var channel in profile.Channels)
+                ValidateChannel(channel, endpoint: false);
+            ValidateChannel(profile.Master, endpoint: true);
+            ValidateChannel(profile.Mic, endpoint: true);
+        }
+        if (ActiveProfile is null || !names.Contains(ActiveProfile))
+            throw new ArgumentException("The active profile must refer to a saved profile.", nameof(ActiveProfile));
     }
 
     // Before version 4, a base of 0 meant "none".

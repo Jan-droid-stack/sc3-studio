@@ -51,8 +51,13 @@ public sealed class SettingsStore
         }
     }
 
-    public void Save(StudioSettings settings) =>
+    public void Save(StudioSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (settings.Profiles is { Count: 0 } && settings.ActiveProfile is null && settings.Channels is not null)
+            settings = settings.WithLegacyProfile();
         Save(settings, stream => JsonSerializer.Serialize(stream, settings, JsonOptions));
+    }
 
     internal void Save(StudioSettings settings, Action<Stream> write)
     {
@@ -116,8 +121,10 @@ public sealed class SettingsStore
         var settings = document.RootElement.Deserialize<StudioSettings>(JsonOptions)
             ?? throw new JsonException("Settings must contain an object.");
         settings.Validate();
-        if (ReadVersion(document) < 4)
+        if (settings.Version < 4)
             settings = settings.WithoutLegacyZeroBase();
+        if (settings.Version < 5)
+            settings = settings.WithLegacyProfile();
         // Older files are upgraded in memory and rewritten as the current version on the next save.
         return settings with { Version = StudioSettings.CurrentVersion };
     }
