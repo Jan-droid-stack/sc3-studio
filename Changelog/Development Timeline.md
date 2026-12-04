@@ -4,7 +4,7 @@ Newest first. [CHANGELOG.md](../CHANGELOG.md) is the short, user-facing list; th
 
 | Date | What changed | Evidence | Limits |
 | --- | --- | --- | --- |
-| 2026-12-04 · P5-1 | Profiles: named snapshots of all mixer settings, five built-ins, save, rename, delete, switch (logic only) (`PENDING`) | [P5-1 note](../Verification/P5-1%20Profiles.md) · [Profiles](../Product/Profiles.md) | 91 tests pass; fake audio only; no UI yet |
+| 2026-12-04 · P5-1 | Profiles: named snapshots of all mixer settings, five built-ins, save, rename, delete, switch (logic only) (`ba14f76`) | [P5-1 note](../Verification/P5-1%20Profiles.md) · [Profiles](../Product/Profiles.md) | 91 tests pass; fake audio only; no UI yet |
 | 2026-12-04 · P2-5d | Made the mic reconnect test reliable; the brief stale level after a device switch is cosmetic (`3ef421f`) | [P2-5b/c note](../Verification/P2-5b%20and%20P2-5c%20Slider%20Modes.md) | 30 repeated runs and 88 tests pass |
 | 2026-12-04 · P2-5 | Mixer window: Default / Custom switch, follow-only fader, Mic strip, base level in dB, fader dB range marks (`592f199`) | [P2-5 note](../Verification/P2-5%20Mixer%20Redesign.md#second-pass-modes-mic-strip-and-base-levels-2026-12-04) | Fake audio only; dragging, keyboard and typing not tried by hand; one flaky view-model test seen once |
 | 2026-12-04 · P2-5b/c | Every slider can stay on factory behaviour (Default) or take custom control; Mic channel; real endpoint dB ranges; 0 dB is a real base level (`3b6419d`) | [P2-5b/c note](../Verification/P2-5b%20and%20P2-5c%20Slider%20Modes.md) | 88 tests pass; fake audio and read-only probe only |

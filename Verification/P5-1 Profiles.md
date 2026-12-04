@@ -1,6 +1,6 @@
 # P5-1: profiles (logic only)
 
-Commit `PENDING`, 2026-12-04. Design: [ARCHITECTURE.md](../ARCHITECTURE.md). Product note: [Profiles](../Product/Profiles.md).
+Commit `ba14f76`, 2026-12-04. Design: [ARCHITECTURE.md](../ARCHITECTURE.md). Product note: [Profiles](../Product/Profiles.md).
 
 ## What was built
 
