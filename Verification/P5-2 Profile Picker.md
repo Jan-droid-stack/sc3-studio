@@ -1,6 +1,6 @@
 # P5-2 Profile picker
 
-Task P5-2 · commit: see the [timeline](../Changelog/Development%20Timeline.md) · checked 2026-12-04
+Task P5-2 · commit: `90c79a3` · checked 2026-12-04
 
 ## What was built
 
